@@ -37,6 +37,22 @@ Technical planning and requirements definition are complete and approved. The pr
 - Development environment: Google Antigravity
 - Source code repository: GitHub
 
+## Demo Database
+
+The demo seeder requires an explicit SQLite URL and the `LABTRACK_DEMO_PASSWORD` environment variable. Set the password in the process environment; do not pass it as a command-line argument or commit it. Reagent expiry examples use a fixed dataset reference date so reruns remain deterministic. For example, from the project root:
+
+```sh
+python seed_data.py --database-url 'sqlite:///./labtrack-demo.db'
+```
+
+The seeder refuses the protected `labtrack.db` filename, creates tables only for an empty database, and never resets or overwrites existing records. Generated SQLite files are ignored by Git.
+
+To run the application against the same seeded demo database, configure `DATABASE_URL` in the process environment:
+
+```sh
+DATABASE_URL='sqlite:///./labtrack-demo.db' uvicorn main:app --reload
+```
+
 ## Documentation
 
 Comprehensive project documentation is available in the `docs/` directory:
