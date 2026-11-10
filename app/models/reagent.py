@@ -1,10 +1,10 @@
 from __future__ import annotations
 from datetime import datetime, date, timezone
 from typing import TYPE_CHECKING
-from sqlalchemy import String, DateTime, Date, Float, ForeignKey
+from sqlalchemy import String, Date, Float, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, UTCDateTime
 from app.models.enums import ReagentUnit
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ class Reagent(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     laboratory_id: Mapped[int] = mapped_column(
-        ForeignKey("laboratories.id", ondelete="CASCADE"),
+        ForeignKey("laboratories.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
@@ -37,7 +37,7 @@ class Reagent(Base):
     storage_location: Mapped[str] = mapped_column(String(150), nullable=False)
     expiration_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )

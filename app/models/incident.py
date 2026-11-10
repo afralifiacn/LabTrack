@@ -1,10 +1,10 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional, List, TYPE_CHECKING
-from sqlalchemy import String, Text, DateTime, Float, ForeignKey
+from sqlalchemy import String, Text, Float, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, UTCDateTime
 from app.models.enums import (
     IncidentSeverity,
     IncidentStatus,
@@ -30,22 +30,22 @@ class EquipmentIncident(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     equipment_id: Mapped[int] = mapped_column(
-        ForeignKey("equipment.id", ondelete="CASCADE"),
+        ForeignKey("equipment.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
     laboratory_id: Mapped[int] = mapped_column(
-        ForeignKey("laboratories.id", ondelete="CASCADE"),
+        ForeignKey("laboratories.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
     reported_by_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"),
+        ForeignKey("users.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
     incident_date: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=False,
         index=True,
     )
@@ -70,7 +70,7 @@ class EquipmentIncident(Base):
         nullable=True,
     )
     assessed_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=True,
     )
 
@@ -90,12 +90,12 @@ class EquipmentIncident(Base):
         nullable=True,
     )
     responsibility_determined_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=True,
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
@@ -108,6 +108,7 @@ class EquipmentIncident(Base):
     laboratory: Mapped[Laboratory] = relationship(
         "Laboratory",
         back_populates="incidents",
+        passive_deletes="all",
     )
     reported_by: Mapped[User] = relationship(
         "User",
@@ -160,14 +161,14 @@ class IncidentLog(Base):
         index=True,
     )
     actor_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"),
+        ForeignKey("users.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
     action_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     timestamp: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
         index=True,
@@ -220,7 +221,7 @@ class RepairProposal(Base):
     )
     proposal_notes: Mapped[str] = mapped_column(Text, nullable=False)
     created_by_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"),
+        ForeignKey("users.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
@@ -240,12 +241,12 @@ class RepairProposal(Base):
         nullable=True,
     )
     decided_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=True,
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )

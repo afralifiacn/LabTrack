@@ -1,10 +1,10 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional, List, TYPE_CHECKING
-from sqlalchemy import String, Text, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import String, Text, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, UTCDateTime
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -26,7 +26,7 @@ class Laboratory(Base):
     room_location: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
@@ -40,16 +40,17 @@ class Laboratory(Base):
     equipment: Mapped[List[Equipment]] = relationship(
         "Equipment",
         back_populates="laboratory",
-        cascade="all, delete-orphan",
+        passive_deletes="all",
     )
     reagents: Mapped[List[Reagent]] = relationship(
         "Reagent",
         back_populates="laboratory",
-        cascade="all, delete-orphan",
+        passive_deletes="all",
     )
     incidents: Mapped[List[EquipmentIncident]] = relationship(
         "EquipmentIncident",
         back_populates="laboratory",
+        passive_deletes="all",
     )
 
     def __repr__(self) -> str:
@@ -75,7 +76,7 @@ class UserLaboratory(Base):
         index=True,
     )
     assigned_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )

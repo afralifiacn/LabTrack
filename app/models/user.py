@@ -1,10 +1,10 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from typing import List, TYPE_CHECKING
-from sqlalchemy import String, DateTime
+from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, UTCDateTime
 from app.models.enums import UserRole
 
 if TYPE_CHECKING:
@@ -31,7 +31,7 @@ class User(Base):
         index=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
@@ -46,6 +46,7 @@ class User(Base):
         "Reservation",
         foreign_keys="Reservation.user_id",
         back_populates="user",
+        passive_deletes="all",
     )
     reviewed_reservations: Mapped[List[Reservation]] = relationship(
         "Reservation",
@@ -56,6 +57,7 @@ class User(Base):
         "EquipmentIncident",
         foreign_keys="EquipmentIncident.reported_by_id",
         back_populates="reported_by",
+        passive_deletes="all",
     )
     assessed_incidents: Mapped[List[EquipmentIncident]] = relationship(
         "EquipmentIncident",
@@ -70,11 +72,13 @@ class User(Base):
     incident_logs: Mapped[List[IncidentLog]] = relationship(
         "IncidentLog",
         back_populates="actor",
+        passive_deletes="all",
     )
     proposed_repairs: Mapped[List[RepairProposal]] = relationship(
         "RepairProposal",
         foreign_keys="RepairProposal.created_by_id",
         back_populates="created_by",
+        passive_deletes="all",
     )
     decided_repairs: Mapped[List[RepairProposal]] = relationship(
         "RepairProposal",

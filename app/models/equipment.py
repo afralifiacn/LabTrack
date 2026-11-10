@@ -1,10 +1,10 @@
 from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional, List, TYPE_CHECKING
-from sqlalchemy import String, DateTime, Boolean, ForeignKey
+from sqlalchemy import String, Boolean, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.database import Base
+from app.core.database import Base, UTCDateTime
 from app.models.enums import EquipmentCondition, OperationalStatus
 
 if TYPE_CHECKING:
@@ -22,7 +22,7 @@ class Equipment(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     laboratory_id: Mapped[int] = mapped_column(
-        ForeignKey("laboratories.id", ondelete="CASCADE"),
+        ForeignKey("laboratories.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
@@ -53,7 +53,7 @@ class Equipment(Base):
         index=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
@@ -66,12 +66,12 @@ class Equipment(Base):
     reservations: Mapped[List[Reservation]] = relationship(
         "Reservation",
         back_populates="equipment",
-        cascade="all, delete-orphan",
+        passive_deletes="all",
     )
     incidents: Mapped[List[EquipmentIncident]] = relationship(
         "EquipmentIncident",
         back_populates="equipment",
-        cascade="all, delete-orphan",
+        passive_deletes="all",
     )
 
     @property
