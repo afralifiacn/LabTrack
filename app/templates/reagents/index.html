@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}Reagent Catalog — {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p class="text-sm font-semibold text-brand-700">Laboratory resources</p>
+      <h1 class="mt-1 text-2xl font-bold text-slate-900">Reagent catalog</h1>
+    </div>
+    <p class="text-sm text-slate-500">{{ reagents|length }} batch{% if reagents|length != 1 %}es{% endif %}</p>
+  </div>
+
+  <form method="get" action="/reagents" class="mt-6 grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="sm:col-span-2 lg:col-span-1">
+      <label for="search" class="block text-sm font-medium text-slate-700">Reagent name or batch number</label>
+      <input id="search" name="search" type="search" value="{{ search }}" maxlength="100"
+             class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+    </div>
+    <div>
+      <label for="laboratory_id" class="block text-sm font-medium text-slate-700">Laboratory</label>
+      <select id="laboratory_id" name="laboratory_id" class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+        <option value="">All accessible laboratories</option>
+        {% for laboratory in laboratories %}
+        <option value="{{ laboratory.id }}" {% if selected_laboratory_id == laboratory.id %}selected{% endif %}>{{ laboratory.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="unit" class="block text-sm font-medium text-slate-700">Unit</label>
+      <select id="unit" name="unit" class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+        <option value="">All units</option>
+        {% for unit in units %}
+        <option value="{{ unit.value }}" {% if selected_unit == unit.value %}selected{% endif %}>{{ unit.value }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="stock_status" class="block text-sm font-medium text-slate-700">Stock status</label>
+      <select id="stock_status" name="stock_status" class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+        <option value="">All stock levels</option>
+        {% for value, label in stock_statuses %}
+        <option value="{{ value }}" {% if selected_stock_status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="expiry_status" class="block text-sm font-medium text-slate-700">Expiry status</label>
+      <select id="expiry_status" name="expiry_status" class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+        <option value="">All expiry dates</option>
+        {% for value, label in expiry_statuses %}
+        <option value="{{ value }}" {% if selected_expiry_status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="sort" class="block text-sm font-medium text-slate-700">Sort by</label>
+      <select id="sort" name="sort" class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+        {% for value, label in sort_options %}
+        <option value="{{ value }}" {% if selected_sort == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="flex items-end gap-3">
+      <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">Apply filters</button>
+      {% if has_filters %}
+      <a href="/reagents" class="text-sm font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if reagents %}
+  <div class="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <tr>
+            <th scope="col" class="px-4 py-3">Reagent / batch</th>
+            <th scope="col" class="px-4 py-3">Laboratory</th>
+            <th scope="col" class="px-4 py-3">Stock</th>
+            <th scope="col" class="px-4 py-3">Expiry</th>
+            <th scope="col" class="px-4 py-3">Storage location</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for item in reagents %}
+          <tr class="align-top hover:bg-slate-50">
+            <td class="min-w-52 px-4 py-3">
+              <a href="/reagents/{{ item.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">{{ item.name }}</a>
+              <p class="mt-1 font-mono text-xs text-slate-500">Batch {{ item.batch_number }}</p>
+            </td>
+            <td class="min-w-52 px-4 py-3 text-slate-700">{{ item.laboratory.name }}</td>
+            <td class="min-w-44 px-4 py-3">
+              <p class="font-medium text-slate-800">{{ item.quantity }} {{ item.unit }}</p>
+              <p class="mt-1 text-xs text-slate-500">Minimum: {{ item.min_threshold }} {{ item.unit }}</p>
+              {% if item.is_low_stock %}
+              <span class="mt-2 inline-flex items-center gap-1.5 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900"><span aria-hidden="true">!</span>Low stock</span>
+              {% else %}
+              <span class="mt-2 inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900"><span aria-hidden="true">&#10003;</span>Stock sufficient</span>
+              {% endif %}
+            </td>
+            <td class="min-w-48 px-4 py-3">
+              <p class="font-medium text-slate-800">{{ item.expiration_date.isoformat() }}</p>
+              {% if item.is_expired %}
+              <span class="mt-2 inline-flex items-center gap-1.5 rounded border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-900"><span aria-hidden="true">!</span>Expired</span>
+              {% elif item.is_approaching_expiry %}
+              <span class="mt-2 inline-flex items-center gap-1.5 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900"><span aria-hidden="true">!</span>Approaching expiry</span>
+              {% else %}
+              <span class="mt-2 inline-flex items-center gap-1.5 rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-900"><span aria-hidden="true">&#10003;</span>Valid</span>
+              {% endif %}
+            </td>
+            <td class="min-w-40 px-4 py-3 text-slate-600">{{ item.storage_location }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="mt-6 rounded-lg border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+    <h2 class="text-base font-semibold text-slate-900">{% if has_filters %}No reagent batches match these filters{% else %}No reagent batches are available{% endif %}</h2>
+    <p class="mt-2 text-sm text-slate-600">{% if has_filters %}Adjust or clear the selected filters to see other batches.{% else %}There are no reagent batches in your accessible laboratories.{% endif %}</p>
+    {% if has_filters %}<a href="/reagents" class="mt-4 inline-block text-sm font-semibold text-brand-800 underline underline-offset-4">Clear filters</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

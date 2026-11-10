@@ -446,7 +446,13 @@ The development is divided into six sequential major sprints. Sprint 1's A-C ite
     - Support search by equipment name or asset code, plus laboratory, operational-status, and physical-condition filters using the model's defined enum values.
     - Apply the `VIEW_CATALOG` permission and existing equipment-scope helpers to collection and detail routes. Admin, Student, and Researcher have faculty-wide catalog visibility; Laboran visibility follows current laboratory assignments.
     - Keep this slice strictly read-only; do not add equipment or reagent mutation, reservation, incident, or repair workflows.
-  - **Planned Sprint 3 work:** implement the reagent catalog and stock/expiration alerts, followed by equipment and reagent creation, editing, deletion, or archival. These items are planned, not implemented.
+  - **Sprint 3B: Read-Only Reagent Catalog & Stock/Expiry Alerts (complete).**
+    - Add batch listing and detail views with name/batch search, accessible-laboratory and unit filtering, stock/expiry status filtering, and stable expiry-first sorting.
+    - Display each reagent batch separately with quantity, threshold, laboratory, storage location, expiration date, and text-based low-stock/expiry indicators.
+    - Apply `VIEW_CATALOG` and the existing reagent/laboratory scope helpers to list data, filter options, and detail routes. Admin, Student, and Researcher have faculty-wide catalog visibility; Laboran visibility follows current laboratory assignments.
+    - Cover authentication, role scope, query validation, search/filter behavior, alert boundaries, distinct batches, ordering, and empty states in `tests/test_reagent_catalog.py`.
+    - Keep this slice read-only; borrowing, checkout, consumption tracking, and inventory mutation are not included.
+  - **Planned Sprint 3 work:** equipment and reagent creation, editing, deletion, or archival remain future inventory-management work.
 - **Sprint 4: Reservations**
   - Implement booking submission interface (start/end datetime picker, purpose, duration validation $\ge 30$ mins).
   - Build Laboran reservation review queue.
@@ -459,7 +465,7 @@ The development is divided into six sequential major sprints. Sprint 1's A-C ite
   - Implement Administrator review screen: approve or reject proposals, adjust funding source allocation, and transition equipment status to `UNDER_MAINTENANCE`.
   - Implement repair completion action: restoring equipment operational status to `AVAILABLE` and closing the incident.
 - **Sprint 6: Role Dashboards, Verification & Demo Polish (scope already defined)**
-  - Implement role-specific dashboards (Admin global metrics, Laboran lab operational status, Student active bookings).
+  - Implement role-specific dashboards (Admin global metrics, Laboran lab operational status and reagent alerts, Student active bookings).
   - Implement `/admin/reset-demo-data` endpoint strictly restricted to the `ADMIN` role, disposable demonstration or test data, and an explicit confirmation modal; it must never target real operational records.
   - Execute end-to-end testing across all edge cases.
 
