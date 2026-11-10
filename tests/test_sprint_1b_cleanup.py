@@ -388,7 +388,16 @@ class Sprint1BCleanupTests(unittest.TestCase):
             session.rollback()
 
     def test_health_and_home_routes_return_200(self) -> None:
-        from main import app
+        from app.core.config import Settings
+        from app.factory import create_app
+
+        test_settings = Settings(
+            _env_file=None,
+            SECRET_KEY="LabTrack-test-session-key-2026-11-10-abcdef",
+            DATABASE_URL="sqlite:///:memory:",
+            ENVIRONMENT="development",
+        )
+        app = create_app(test_settings, self.engine)
 
         async def get_status(path: str) -> int:
             messages = []

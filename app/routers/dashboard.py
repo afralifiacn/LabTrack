@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
-from app.core.config import settings
 
 router = APIRouter(tags=["Dashboard"])
 
@@ -12,6 +11,7 @@ async def home(request: Request):
     welcome message, and foundation status.
     """
     templates = request.app.state.templates
+    settings = request.app.state.settings
     return templates.TemplateResponse(
         request=request,
         name="dashboard/index.html",

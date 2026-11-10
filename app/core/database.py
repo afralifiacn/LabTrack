@@ -1,21 +1,38 @@
-from typing import Generator
 from datetime import datetime, timezone
+from typing import Generator
+from fastapi import Request
 from sqlalchemy import DateTime, create_engine, event
-from sqlalchemy.engine import Dialect
+from sqlalchemy.engine import Dialect, Engine
 from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import DeclarativeBase, sessionmaker, Session
-from app.core.config import settings
 
-# SQLite connection arguments:
-# check_same_thread=False allows FastAPI multithreaded request handling with SQLite
-connect_args = {"check_same_thread": False}
 
-engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args=connect_args,
-    echo=settings.DEBUG,
-    future=True,
-)
+def create_database_engine(database_url: str, *, echo: bool = False) -> Engine:
+    """Create an SQLAlchemy engine for an explicitly selected database URL."""
+    engine = create_engine(
+        database_url,
+        connect_args={"check_same_thread": False},
+        echo=echo,
+        future=True,
+    )
+
+    @event.listens_for(engine, "connect")
+    def configure_sqlite_connection(dbapi_connection, connection_record):
+        """Ensure SQLite enforces foreign-key constraints on each connection."""
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+    return engine
+
+
+def create_session_factory(engine: Engine):
+    return sessionmaker(
+        autocommit=False,
+        autoflush=False,
+        bind=engine,
+        future=True,
+    )
 
 
 class UTCDateTime(TypeDecorator[datetime]):
@@ -51,36 +68,17 @@ class UTCDateTime(TypeDecorator[datetime]):
         return value.astimezone(timezone.utc)
 
 
-@event.listens_for(engine, "connect")
-def configure_sqlite_connection(dbapi_connection, connection_record):
-    """
-    Ensure SQLite enforces foreign key constraints on every connection.
-    By default in SQLite, foreign key constraints are disabled.
-    """
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.close()
-
-
-# Session factory for database operations
-SessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine,
-    future=True,
-)
-
 # Declarative base class for SQLAlchemy 2.0 ORM models
 class Base(DeclarativeBase):
     pass
 
 
-def get_db() -> Generator[Session, None, None]:
+def get_db(request: Request) -> Generator[Session, None, None]:
     """
-    FastAPI dependency yielding an independent database session per request.
+    FastAPI dependency yielding a session bound to the current app's engine.
     Ensures sessions are cleanly closed when requests finish.
     """
-    db = SessionLocal()
+    db = request.app.state.session_factory()
     try:
         yield db
     finally:
