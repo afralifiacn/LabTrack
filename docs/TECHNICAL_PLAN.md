@@ -426,64 +426,39 @@ stateDiagram-v2
 
 ## 7. Implementation Roadmap
 
-The development is divided into 6 sequential sprints. Each sprint builds upon working functionality to ensure a demonstrable prototype at all stages.
-
-```mermaid
-gantt
-    title LabTrack Development Sprints
-    dateFormat  YYYY-MM-DD
-    section Sprint 1
-    Project Setup & SQLAlchemy Models      :s1a, 2026-11-10, 2d
-    Database Seeder & Demo Accounts        :s1b, after s1a, 1d
-    Session Auth & Layout Shell            :s1c, after s1b, 1d
-    section Sprint 2
-    Role-Based Authorization Infrastructure :s2d, 2026-11-14, 1d
-    Read-Only Equipment Catalog             :s2e, after s2d, 2d
-    section Sprint 3
-    Reservation Submission Form            :s3a, 2026-11-17, 1d
-    Transactional Approval Engine          :s3b, after s3a, 2d
-    section Sprint 4
-    Blame-Free Damage Reporting UI         :s4a, 2026-11-20, 1d
-    Precautionary Lockout & Laboran Review :s4b, after s4a, 2d
-    section Sprint 5
-    Responsibility Verdict Recording       :s5a, 2026-11-23, 1d
-    Admin Funding Approval Workflow        :s5b, after s5a, 2d
-    section Sprint 6
-    Role Dashboards & Demo Reset           :s6a, 2026-11-26, 2d
-    Full Verification & Test Matrix        :s6b, after s6a, 1d
-```
+The development is divided into six sequential major sprints. Sprint 1's A-C items and Sprint 2's A-D items are implementation subdivisions, not additional major sprints.
 
 ### Sprint Deliverables
 
-- **Sprint 1: Architecture, Data Models, Seeder & Authentication**
-  - Initialize FastAPI project layout, configurations, and SQLite database engine.
-  - Implement SQLAlchemy models for all 9 entities.
-  - Create `seed_data.py` populating the 6 FFUI labs, 4 role-based demo accounts, representative pharmacy equipment (e.g., UV-Vis Spectrophotometer, Dissolution Tester, HPLC), and sample reagent batches.
+- **Sprint 1: Project Foundation, Database Models & Cleanup, and Database Seeder (complete)**
+  - **Sprint 1A: Project Foundation (complete).** Initialize the FastAPI project layout, configurations, and SQLite database engine.
+  - **Sprint 1B: Database Models & Cleanup (complete).** Implement the SQLAlchemy models and database cleanup work.
+  - **Sprint 1C: Database Seeder (complete).** Create `seed_data.py` populating the 6 FFUI labs, 4 role-based demo accounts, representative pharmacy equipment (e.g., UV-Vis Spectrophotometer, Dissolution Tester, HPLC), and sample reagent batches.
+- **Sprint 2: Authentication & Authorization (complete)**
+  - Sprint 2A-2D are internal implementation subdivisions of this sprint.
   - Build the Login view featuring the **Demo Login** section with 1-click authentication for all 4 roles.
-- **Sprint 2D: Role-Based Authorization Infrastructure (completed)**
-  - Resolve authenticated users and roles from database-backed session identities.
-  - Centralize permission dependencies and reusable database-backed laboratory, owner, and nested-resource scopes.
-- **Sprint 2E: Read-Only Equipment Catalog**
-  - Implement an equipment listing and individual detail view for authenticated catalog users.
-  - Support search by equipment name or asset code, plus laboratory, operational-status, and physical-condition filters using the model's defined enum values.
-  - Apply the `VIEW_CATALOG` permission and existing equipment-scope helpers to collection and detail routes. Admin, Student, and Researcher have faculty-wide catalog visibility; Laboran visibility follows current laboratory assignments.
-  - Keep this slice strictly read-only; do not add equipment or reagent mutation, reservation, incident, or repair workflows.
-- **Deferred Inventory-Management Work (overall MVP requirements retained)**
-  - Equipment and reagent creation, editing, deletion, or archival remain part of later inventory-management implementation.
-  - The reagent catalog, stock/expiration alerts, and related inventory workflows remain planned product scope but are not part of Sprint 2E.
-- **Sprint 3: Reservation Engine & Option A Conflict Handling**
+  - **Sprint 2D: Role-Based Authorization Infrastructure (complete).**
+    - Resolve authenticated users and roles from database-backed session identities.
+    - Centralize permission dependencies and reusable database-backed laboratory, owner, and nested-resource scopes.
+- **Sprint 3: Core Inventory**
+  - **Sprint 3A: Read-Only Equipment Catalog (complete).**
+    - Implement an equipment listing and individual detail view for authenticated catalog users.
+    - Support search by equipment name or asset code, plus laboratory, operational-status, and physical-condition filters using the model's defined enum values.
+    - Apply the `VIEW_CATALOG` permission and existing equipment-scope helpers to collection and detail routes. Admin, Student, and Researcher have faculty-wide catalog visibility; Laboran visibility follows current laboratory assignments.
+    - Keep this slice strictly read-only; do not add equipment or reagent mutation, reservation, incident, or repair workflows.
+  - **Planned Sprint 3 work:** implement the reagent catalog and stock/expiration alerts, followed by equipment and reagent creation, editing, deletion, or archival. These items are planned, not implemented.
+- **Sprint 4: Reservations**
   - Implement booking submission interface (start/end datetime picker, purpose, duration validation $\ge 30$ mins).
   - Build Laboran reservation review queue.
   - Implement atomic database approval transaction: verifying availability, setting `APPROVED`, and automatically rejecting overlapping `PENDING` bookings with system-generated explanations.
-- **Sprint 4: Incident Reporting, Triage & Equipment Restriction**
+- **Sprint 5: Incident Management**
   - Implement blame-free damage reporting interface for Students and Researchers.
   - Implement automatic precautionary status update: `CRITICAL` reports immediately set equipment to `OUT_OF_SERVICE`.
   - Build Laboran assessment interface: technical diagnosis, verified severity, manual restriction toggle, and audit log generation.
-- **Sprint 5: Responsibility Verdicts & Simulated Funding Approvals**
   - Implement Laboran proposal interface: record technical responsibility verdict, proposal resolution type, estimated IDR cost, and proposed funding source.
   - Implement Administrator review screen: approve or reject proposals, adjust funding source allocation, and transition equipment status to `UNDER_MAINTENANCE`.
   - Implement repair completion action: restoring equipment operational status to `AVAILABLE` and closing the incident.
-- **Sprint 6: Role Dashboards, Verification & Demo Polish**
+- **Sprint 6: Role Dashboards, Verification & Demo Polish (scope already defined)**
   - Implement role-specific dashboards (Admin global metrics, Laboran lab operational status, Student active bookings).
   - Implement `/admin/reset-demo-data` endpoint strictly restricted to the `ADMIN` role, disposable demonstration or test data, and an explicit confirmation modal; it must never target real operational records.
   - Execute end-to-end testing across all edge cases.

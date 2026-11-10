@@ -27,7 +27,16 @@ The initial prototype represents six laboratory units at the Faculty of Pharmacy
 
 ## Project Status
 
-Technical planning and requirements definition are complete and approved. The project is prepared for implementation beginning with Sprint 1.
+Sprints 1 and 2 are complete. Sprint 3 — Core Inventory — is in progress: its read-only equipment catalog slice is complete, while the reagent catalog, alerts, and inventory CRUD remain planned.
+
+## Implementation Roadmap
+
+- **Sprint 1: Project Foundation, Database Models & Cleanup, and Database Seeder** — complete (subdivisions 1A-1C).
+- **Sprint 2: Authentication & Authorization** — complete (internal subdivisions 2A-2D).
+- **Sprint 3: Core Inventory** — read-only equipment catalog complete (3A); reagent catalog and stock/expiration alerts, followed by equipment/reagent CRUD, are planned.
+- **Sprint 4: Reservations** — planned.
+- **Sprint 5: Incident Management**, including repair/replacement proposals and approval workflows — planned.
+- **Sprint 6: Role Dashboards, Verification & Demo Polish** — scope defined in the technical plan.
 
 ## Technology
 
