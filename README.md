@@ -27,16 +27,21 @@ The initial prototype represents six laboratory units at the Faculty of Pharmacy
 
 ## Project Status
 
-Currently in the product planning and requirements definition stage.
+Technical planning and requirements definition are complete and approved. The project is prepared for implementation beginning with Sprint 1.
 
 ## Technology
 
+- Backend: Python 3.11+ (FastAPI)
+- Frontend: Jinja2 SSR, Tailwind CSS, Alpine.js
+- Database: SQLite with SQLAlchemy 2.0 ORM
 - Development environment: Google Antigravity
 - Source code repository: GitHub
 
 ## Documentation
 
-The Product Requirements Document (PRD) is available in the `docs/` directory.
+Comprehensive project documentation is available in the `docs/` directory:
+- [Product Requirements Document (PRD)](docs/PRD.md)
+- [Technical Architecture & Implementation Plan](docs/TECHNICAL_PLAN.md)
 
 ## Disclaimer
 

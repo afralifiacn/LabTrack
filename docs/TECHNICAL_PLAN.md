@@ -1,0 +1,543 @@
+# LabTrack — Technical Architecture & Implementation Plan
+
+**Version:** 1.0  
+**Date:** November 10, 2026  
+**Status:** Approved for Implementation  
+**Project:** LabTrack — Laboratory Equipment & Reagent Management System  
+**Institution:** Faculty of Pharmacy, Universitas Indonesia (FFUI)  
+**Academic Context:** AI Farmasi (Semester 5) Academic Prototype  
+
+---
+
+## 1. Project Overview & Context
+
+LabTrack is a centralized web-based laboratory management platform designed for the Faculty of Pharmacy, Universitas Indonesia (FFUI). It unifies laboratory equipment inventories, reagent monitoring, timeslot-based equipment reservations, incident reporting, and repair/replacement proposal workflows across six specialized laboratory units.
+
+### 1.1 Academic Prototype Constraints
+- **Fictional Data**: All laboratory equipment, reagent batches, and incident records utilize fictional sample data representing realistic pharmaceutical instrumentation and chemicals.
+- **Simulated Governance**: Financial approvals, repair decisions, and responsibility determinations simulate administrative workflows for demonstration purposes and do not interface with live university procurement, accounting, or SSO infrastructure.
+- **Participating Laboratory Units (FFUI)**:
+  1. Laboratorium Farmakologi – Farmasi Klinik
+  2. Laboratorium Farmasetika dan Teknologi Farmasi
+  3. Laboratorium Farmasi Klinis dan Farmasi Sosial
+  4. Laboratorium Kimia Farmasi-Medisinal dan Bioanalisis
+  5. Laboratorium Mikrobiologi dan Bioteknologi Farmasi
+  6. Laboratorium Fitokimia dan Farmakognosi
+
+---
+
+## 2. Technical Architecture & Technology Stack
+
+LabTrack is implemented as a **unified, server-side rendered (SSR) web application** in Python. It avoids decoupled client-server micro-architectures (such as separate React frontends) to eliminate CORS overhead, client-side state synchronization issues, and dual-server orchestration, maintaining an approachable codebase suitable for an individual university project.
+
+```mermaid
+flowchart TD
+    Client["Browser (HTML5, Tailwind CSS, Alpine.js)"]
+    
+    subgraph UnifiedApp ["Unified FastAPI Application (Python 3.11+)"]
+        Router["Routers / Controllers<br/>(Auth, Labs, Equipment, Reagents, Reservations, Incidents)"]
+        Service["Service Layer<br/>(Transactional Reservation Engine, Incident State Machine)"]
+        Jinja["Jinja2 Template Engine<br/>(HTML SSR + Tailwind Components)"]
+        ORM["SQLAlchemy ORM 2.0"]
+    end
+    
+    Database[("SQLite Database<br/>(labtrack.db)")]
+    
+    Client -->|Form POST / Request GET| Router
+    Router -->|Orchestrates| Service
+    Service -->|Atomic Transactions| ORM
+    ORM <-->|Read / Write| Database
+    Service -->|Context Data| Jinja
+    Jinja -->|Compiled HTML| Client
+```
+
+### 2.1 Technology Stack Specifications
+
+| Layer | Technology | Version / Rationale |
+| :--- | :--- | :--- |
+| **Backend Framework** | **Python (FastAPI)** | Version 3.11+. High execution speed, native async support, strict data typing with Pydantic v2, and modular routing. |
+| **View / Rendering** | **Jinja2** | Integrated server-side templating. Renders secure HTML with layout inheritance, macros, and dynamic components. |
+| **Styling Framework** | **Tailwind CSS** | Modern utility-first CSS via CDN. Provides a responsive UI layout across mobile, tablet, and desktop screens without an npm build pipeline. |
+| **Client Interactivity** | **Alpine.js** | Lightweight JavaScript micro-framework (~15kB) loaded via CDN. Drives interactive elements (modals, dropdowns, tab toggles, form helpers) directly within HTML markup. |
+| **Database & ORM** | **SQLite 3 + SQLAlchemy 2.0** | Zero-configuration file database (`labtrack.db`). SQLAlchemy provides type-annotated declarative models, relational integrity, and atomic transaction handling via `BEGIN IMMEDIATE`. |
+| **Session & Security** | **Signed Cookies (`itsdangerous`) + Passlib (`bcrypt`) + CSRF** | Signed, HTTP-only session cookies storing only minimal identity references (e.g., `user_id`, session timestamp). Passwords, password hashes, and sensitive user data must never be stored in cookies. Session secret key must be loaded securely from environment variables (`SECRET_KEY`), never hardcoded in source code. State-changing forms protected against Cross-Site Request Forgery (CSRF). |
+
+### 2.2 Security & Session Architecture
+- **Session Cookie Safeguards**: Session cookies are signed with HMAC-SHA256 and configured with `HttpOnly=True`, `SameSite="Lax"`, and `Secure=True` in production. The cookie payload contains only minimal authentication identity (`user_id`, `role`, and token issue timestamp). Passwords, password hashes, or sensitive profile information are strictly excluded from cookie payloads.
+- **Environment-Based Secret Management**: The application secret key (`SECRET_KEY`) is read from environment variables or a local `.env` file via `pydantic-settings`. The application enforces a startup check to prevent booting with missing or default dummy secrets in non-development modes.
+- **CSRF Protection**: All state-changing HTML form submissions (POST, PUT, DELETE) require a cryptographically valid CSRF token. The token is generated per session, embedded in forms as a hidden input field (`<input type="hidden" name="csrf_token" value="...">`), and verified by FastAPI middleware before dispatching to route handlers.
+- **Administrative Demo Reset Protection**: The database re-seeding endpoint (`POST /admin/reset-demo-data`) is strictly restricted to the `ADMIN` role and requires explicit confirmation (via a dedicated confirmation modal with a deliberate confirmation prompt) before execution to eliminate accidental triggers.
+
+---
+
+## 3. Project Directory Structure
+
+```text
+LabTrack/
+├── app/
+│   ├── core/
+│   │   ├── config.py             # Global configurations, secret keys, session parameters
+│   │   ├── database.py           # SQLAlchemy engine, sessionmaker, Base class
+│   │   └── security.py           # Password hashing, verification, session helpers
+│   ├── models/                   # Declarative SQLAlchemy ORM models
+│   │   ├── laboratory.py         # Laboratory and UserLaboratory junction
+│   │   ├── user.py               # User accounts and roles
+│   │   ├── equipment.py          # Equipment asset records
+│   │   ├── reagent.py            # Reagent batches and thresholds
+│   │   ├── reservation.py        # Equipment reservations and audit fields
+│   │   └── incident.py           # Incidents, logs, and repair proposals
+│   ├── schemas/                  # Pydantic schemas for input validation
+│   │   ├── reservation.py        # Reservation creation and approval validation
+│   │   ├── incident.py           # Incident report and assessment schemas
+│   │   └── inventory.py          # Equipment and reagent form schemas
+│   ├── services/                 # Core domain logic
+│   │   ├── reservation_service.py # Transactional conflict checking and auto-rejection
+│   │   └── incident_service.py   # Severity assessment, equipment restriction, and proposal tracking
+│   ├── routers/                  # FastAPI routing endpoints
+│   │   ├── auth.py               # Standard login, demo login, logout
+│   │   ├── dashboard.py          # Role-tailored dashboards
+│   │   ├── laboratories.py       # Laboratory unit browsing and management
+│   │   ├── equipment.py          # Equipment catalog and CRUD
+│   │   ├── reagents.py           # Reagent inventory and alert queries
+│   │   ├── reservations.py       # Reservation submission and Laboran review
+│   │   └── incidents.py          # Incident reports, assessments, and admin approvals
+│   ├── templates/                # Jinja2 HTML templates
+│   │   ├── base.html             # Base layout with navbar, footer, and flash messages
+│   │   ├── components/           # Reusable UI partials (badges, modals, tables, demo switcher)
+│   │   ├── auth/                 # Login and Demo Login views
+│   │   ├── dashboard/            # Dashboards for Admin, Laboran, Student, Researcher
+│   │   ├── equipment/            # Catalog, detail views, and CRUD forms
+│   │   ├── reagents/             # Inventory list with expiry/stock warning badges
+│   │   ├── reservations/         # Booking form, Laboran queue, user booking history
+│   │   └── incidents/            # Report form, Laboran assessment, Admin proposal view
+│   └── static/                   # Static media, icons, and custom styling overrides
+├── docs/                         # Specifications and documentation
+│   ├── PRD.md                    # Product Requirements Document
+│   └── TECHNICAL_PLAN.md         # This technical plan
+├── seed_data.py                  # Database population script with fictional FFUI records
+├── requirements.txt              # Production and development dependencies
+└── main.py                       # FastAPI entrypoint and middleware assembly
+```
+
+---
+
+## 4. Database Entities & Relationships Design
+
+The database schema enforces data integrity, explicit audit trails, role-based laboratory assignments, and strict separation between damage assessment and financial liability.
+
+```mermaid
+erDiagram
+    LABORATORIES ||--o{ USER_LABORATORIES : "has"
+    USERS ||--o{ USER_LABORATORIES : "assigned to"
+    
+    LABORATORIES ||--o{ EQUIPMENT : "houses"
+    LABORATORIES ||--o{ REAGENTS : "stores"
+    LABORATORIES ||--o{ EQUIPMENT_INCIDENTS : "locates"
+
+    USERS ||--o{ RESERVATIONS : "reserves"
+    USERS ||--o{ RESERVATIONS : "reviews (Laboran)"
+    EQUIPMENT ||--o{ RESERVATIONS : "is booked for"
+
+    USERS ||--o{ EQUIPMENT_INCIDENTS : "reports"
+    USERS ||--o{ EQUIPMENT_INCIDENTS : "assesses (Laboran)"
+    EQUIPMENT ||--o{ EQUIPMENT_INCIDENTS : "experiences"
+
+    EQUIPMENT_INCIDENTS ||--o{ INCIDENT_LOGS : "logs"
+    EQUIPMENT_INCIDENTS ||--o{ REPAIR_PROPOSALS : "generates"
+    USERS ||--o{ REPAIR_PROPOSALS : "proposes (Laboran)"
+    USERS ||--o{ REPAIR_PROPOSALS : "decides (Admin)"
+```
+
+### 4.1 Detailed Table Specifications
+
+#### 1. `laboratories`
+Stores the six designated laboratory units within the Faculty of Pharmacy.
+- `id` (INTEGER, PK): Primary key.
+- `name` (TEXT, NOT NULL): Official name (e.g., *"Laboratorium Kimia Farmasi-Medisinal dan Bioanalisis"*).
+- `code` (TEXT, UNIQUE, NOT NULL): Short code (e.g., `LAB-KFM`, `LAB-FARMASETIKA`, `LAB-MIKRO`, `LAB-FARKLIN`, `LAB-FITOKIMIA`, `LAB-SOSTIK`).
+- `room_location` (TEXT, NOT NULL): Floor and building identifier.
+- `description` (TEXT): Scope of academic activity.
+- `created_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+
+#### 2. `users`
+System accounts across all four authorized roles.
+- `id` (INTEGER, PK): Primary key.
+- `name` (TEXT, NOT NULL): Full name.
+- `email` (TEXT, UNIQUE, NOT NULL): Institutional email address.
+- `password_hash` (TEXT, NOT NULL): Bcrypt password hash.
+- `role` (TEXT, NOT NULL): Role identifier: `ADMIN`, `LAB_ASSISTANT`, `STUDENT`, `RESEARCHER`.
+- `created_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+
+#### 3. `user_laboratories`
+Flexible Many-to-Many junction enabling Laboratory Assistants to be assigned to one or more laboratories.
+- `id` (INTEGER, PK).
+- `user_id` (INTEGER, FK -> `users.id`, NOT NULL).
+- `laboratory_id` (INTEGER, FK -> `laboratories.id`, NOT NULL).
+- `assigned_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+- *Constraint*: `UNIQUE(user_id, laboratory_id)`.
+
+#### 4. `equipment`
+Individual physical instrument records. Each physical machine is tracked as a distinct asset.
+- `id` (INTEGER, PK).
+- `laboratory_id` (INTEGER, FK -> `laboratories.id`, NOT NULL).
+- `asset_code` (TEXT, UNIQUE, NOT NULL): Unique asset tag (e.g., `EQ-KFM-001`, `EQ-FAR-003`).
+- `name` (TEXT, NOT NULL): Instrument name (e.g., *"UV-Vis Spectrophotometer"*).
+- `brand_model` (TEXT): Manufacturer and model (e.g., *"Shimadzu UV-1800"*).
+- `storage_location` (TEXT, NOT NULL): Room/bench location (e.g., *"Meja Analisis 2"*).
+- `condition` (TEXT, NOT NULL): Physical state: `EXCELLENT`, `GOOD`, `FAIR`, `DAMAGED`.
+- `operational_status` (TEXT, NOT NULL): Operational availability: `AVAILABLE`, `NEEDS_INSPECTION`, `OUT_OF_SERVICE`, `UNDER_MAINTENANCE`.
+- `is_manually_restricted` (BOOLEAN, DEFAULT FALSE): Set to `TRUE` if a Laboran manually restricts the asset.
+- `created_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+
+#### 5. `reagents`
+Chemical substances and laboratory consumables.
+- `id` (INTEGER, PK).
+- `laboratory_id` (INTEGER, FK -> `laboratories.id`, NOT NULL).
+- `name` (TEXT, NOT NULL): Chemical name (e.g., *"Metanol Grade HPLC"*).
+- `batch_number` (TEXT, NOT NULL): Lot/batch identification.
+- `quantity` (REAL, NOT NULL): Remaining stock balance.
+- `unit` (TEXT, NOT NULL): Measurement unit (`mL`, `L`, `g`, `kg`, `bottle`).
+- `min_threshold` (REAL, NOT NULL): Threshold quantity triggering low-stock alerts.
+- `storage_location` (TEXT, NOT NULL): Storage environment (e.g., *"Lemari Asam 1"*, *"Chiller 4°C"*).
+- `expiration_date` (DATE, NOT NULL): Chemical expiration date.
+- `created_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+
+#### 6. `reservations`
+Equipment timeslot booking records.
+- `id` (INTEGER, PK).
+- `equipment_id` (INTEGER, FK -> `equipment.id`, NOT NULL).
+- `user_id` (INTEGER, FK -> `users.id`, NOT NULL): The reserving student or researcher.
+- `start_time` (DATETIME, NOT NULL): Requested start time.
+- `end_time` (DATETIME, NOT NULL): Requested end time.
+- `purpose` (TEXT, NOT NULL): Research or practicum experiment purpose.
+- `status` (TEXT, NOT NULL): Enum (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `COMPLETED`).
+- `reviewed_by_id` (INTEGER, FK -> `users.id`, NULLABLE): Laboran who approved or rejected the request.
+- `reviewed_at` (DATETIME, NULLABLE): Timestamp of decision.
+- `rejection_reason` (TEXT, NULLABLE): Detailed rejection reason (manual or system-generated).
+- `created_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+
+#### 7. `equipment_incidents`
+Documentation of reported equipment damage, operational faults, and technical evaluations.
+- `id` (INTEGER, PK).
+- `equipment_id` (INTEGER, FK -> `equipment.id`, NOT NULL).
+- `laboratory_id` (INTEGER, FK -> `laboratories.id`, NOT NULL).
+- `reported_by_id` (INTEGER, FK -> `users.id`, NOT NULL): Reporter account (blame-free).
+- `incident_date` (DATETIME, NOT NULL): Time of failure or observation.
+- `initial_severity` (TEXT, NOT NULL): Reporter's assessment: `MINOR`, `MODERATE`, `CRITICAL`.
+- `description` (TEXT, NOT NULL): Observed fault symptoms and context.
+- `status` (TEXT, NOT NULL): Lifecycle state: `REPORTED`, `UNDER_ASSESSMENT`, `PROPOSAL_SUBMITTED`, `REPAIR_IN_PROGRESS`, `RESOLVED`, `CLOSED`.
+- **Technical Assessment Fields (Completed by Laboran)**:
+  - `technical_findings` (TEXT, NULLABLE): Diagnosis of the cause and mechanism of failure.
+  - `verified_severity` (TEXT, NULLABLE): Laboran's verified assessment: `MINOR`, `MODERATE`, `CRITICAL`.
+  - `assessed_by_id` (INTEGER, FK -> `users.id`, NULLABLE): Laboran performing the assessment.
+  - `assessed_at` (DATETIME, NULLABLE): Assessment timestamp.
+- **Responsibility Assessment Fields (Independent of Reporter & Funding)**:
+  - `responsibility_verdict` (TEXT, DEFAULT 'PENDING_ASSESSMENT'):  
+    Enum (`PENDING_ASSESSMENT`, `NORMAL_WEAR_AND_TEAR`, `MANUFACTURER_DEFECT`, `OPERATIONAL_ACCIDENT`, `USER_NEGLIGENCE`, `UNRESOLVED`).
+  - `responsibility_notes` (TEXT, NULLABLE): Technical justification for responsibility finding.
+  - `responsible_party_id` (INTEGER, FK -> `users.id`, NULLABLE): Assigned strictly when negligence is verified; never defaulted to reporter.
+  - `responsibility_determined_by_id` (INTEGER, FK -> `users.id`, NULLABLE).
+  - `responsibility_determined_at` (DATETIME, NULLABLE).
+- `created_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+
+#### 8. `incident_logs`
+Audit history recording status changes and operational actions over an incident's lifecycle.
+- `id` (INTEGER, PK).
+- `incident_id` (INTEGER, FK -> `equipment_incidents.id`, NOT NULL).
+- `actor_id` (INTEGER, FK -> `users.id`, NOT NULL): User triggering the action.
+- `action_type` (TEXT, NOT NULL): e.g., `REPORTED`, `AUTO_RESTRICTED`, `ASSESSED`, `PROPOSAL_CREATED`, `APPROVED`, `RESOLVED`.
+- `summary` (TEXT, NOT NULL): Human-readable log entry.
+- `timestamp` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+
+#### 9. `repair_proposals`
+Proposals for equipment repair, servicing, or replacement and their administrative review.
+- `id` (INTEGER, PK).
+- `incident_id` (INTEGER, FK -> `equipment_incidents.id`, NOT NULL).
+- **Proposal Stage (Laboran)**:
+  - `proposed_resolution_type` (TEXT, NOT NULL): `INTERNAL_REPAIR`, `VENDOR_SERVICE`, `EQUIPMENT_REPLACEMENT`.
+  - `proposed_estimated_cost` (REAL, NOT NULL): Estimated cost in IDR.
+  - `proposed_funding_source` (TEXT, NOT NULL): `LAB_BUDGET`, `FACULTY_BUDGET`, `EQUIPMENT_WARRANTY`, `INDIVIDUAL_RESTITUTION`.
+  - `proposal_notes` (TEXT, NOT NULL): Technical and budgetary justification.
+  - `created_by_id` (INTEGER, FK -> `users.id`, NOT NULL): Laboran authoring the proposal.
+- **Administrative Decision Stage (University Administrator)**:
+  - `approval_status` (TEXT, NOT NULL): `PENDING_APPROVAL`, `APPROVED`, `REJECTED`.
+  - `final_approved_cost` (REAL, NULLABLE): Approved expenditure limit.
+  - `final_funding_source` (TEXT, NULLABLE): Confirmed funding source allocation.
+  - `admin_notes` (TEXT, NULLABLE): Decision notes or rejection rationale.
+  - `decided_by_id` (INTEGER, FK -> `users.id`, NULLABLE): Administrator account.
+  - `decided_at` (DATETIME, NULLABLE).
+- `created_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+
+---
+
+## 5. Reservation & Incident Workflow Rules
+
+### 5.1 Equipment Reservation Eligibility Rules
+
+The reservation service enforces strict eligibility checks accounting for both `operational_status` and the `is_manually_restricted` safety flag. An equipment asset is reservable if and only if:
+1. Its operational status is `AVAILABLE`, OR
+2. Its operational status is `NEEDS_INSPECTION` AND `is_manually_restricted == FALSE`.
+
+If `is_manually_restricted == TRUE`, or if `operational_status` is in `['OUT_OF_SERVICE', 'UNDER_MAINTENANCE']`, the equipment is deemed unsafe/ineligible; both reservation request submission and Laboran reservation approval **must be blocked**.
+
+| Equipment Operational Status | `is_manually_restricted` | Reservation Submission Allowed? | Laboran Approval Allowed? | System Behavior |
+| :--- | :---: | :---: | :---: | :--- |
+| **AVAILABLE** | False | **Yes** | **Yes** | Normal operation; open for scheduling. |
+| **AVAILABLE** | True | **No** | **No** | Manually locked by Laboran (e.g., pre-maintenance quarantine). Submissions & approvals blocked. |
+| **NEEDS_INSPECTION** | False | **Yes** | **Yes** | Minor incident reported; usable pending inspection. Allowed with informational advisory. |
+| **NEEDS_INSPECTION** | True | **No** | **No** | Restricted by Laboran upon preliminary inspection. Submissions & approvals blocked. |
+| **OUT_OF_SERVICE** | Any | **No** | **No** | Major/critical incident reported or confirmed. Form disabled; approvals blocked with validation error. |
+| **UNDER_MAINTENANCE** | Any | **No** | **No** | Active repair or servicing underway. Form disabled; approvals blocked with validation error. |
+
+### 5.2 Reservation Validation & Conflict Engine
+
+1. **Submission Validations**:
+   - Start time must be in the future: $S_{\text{req}} > T_{\text{current}}$.
+   - End time must be later than start time: $E_{\text{req}} > S_{\text{req}}$.
+   - Minimum reservation duration is **30 minutes**: $(E_{\text{req}} - S_{\text{req}}) \ge 30 \text{ minutes}$.
+   - Operating hours are flexible (any 24/7 datetime window permitted for the prototype).
+   - Equipment must satisfy the eligibility criteria above at submission time.
+2. **Pending Request Coexistence**:
+   - Multiple students/researchers may submit overlapping reservation requests for the same equipment, all entering the `PENDING` state.
+3. **Transactional Approval & Overlap Definition**:
+   - An existing approved reservation $(S_{\text{app}}, E_{\text{app}})$ and a candidate reservation $(S_{\text{cand}}, E_{\text{cand}})$ conflict if:
+     $$\max(S_{\text{app}}, S_{\text{cand}}) < \min(E_{\text{app}}, E_{\text{cand}})$$
+     Or equivalently:
+     $$S_{\text{cand}} < E_{\text{app}} \quad \text{AND} \quad E_{\text{cand}} > S_{\text{app}}$$
+   - **Adjacent Slots**: Slots where $S_{\text{cand}} = E_{\text{app}}$ or $E_{\text{cand}} = S_{\text{app}}$ have zero overlap duration and are **explicitly allowed**.
+4. **Option A: Auto-Rejection of Competing Pending Reservations via `BEGIN IMMEDIATE`**:
+   - SQLite uses file-level locking. To eliminate `SQLITE_BUSY` concurrency deadlocks and race conditions where two Laborans might simultaneously approve overlapping requests, the reservation service employs an explicit **`BEGIN IMMEDIATE`** transaction strategy.
+   - When a Laboran approves Reservation $R_A$:
+     1. The service begins an atomic transaction using `BEGIN IMMEDIATE` (via SQLAlchemy connection execution option or raw connection). In SQLite, `BEGIN IMMEDIATE` reserves the database write lock immediately before executing any queries, blocking other connections from beginning write transactions while allowing non-conflicting reads.
+     2. **In-Transaction Overlap Query**: Inside this isolated transaction, the service queries existing `APPROVED` reservations for that `equipment_id` overlapping with $R_A$. If an overlapping approved reservation is found (e.g., approved a millisecond prior by another process), the transaction rolls back immediately and returns a validation error.
+     3. **In-Transaction Eligibility Re-Validation**: The service re-checks the target equipment's `operational_status` and `is_manually_restricted` flag. If the machine was restricted or set to `OUT_OF_SERVICE` while the reservation was pending, approval is rejected.
+     4. Reservation $R_A$ is updated to `status = 'APPROVED'`, recording `reviewed_by_id` and `reviewed_at = NOW()`.
+     5. The service executes an atomic bulk update transitioning all other `PENDING` reservations on the same `equipment_id` that overlap with $R_A$ to `status = 'REJECTED'`.
+     6. The `rejection_reason` on all auto-rejected records is populated with:  
+        `"Automatically rejected: Timeslot conflict with approved reservation #<R_A.id> (<start> - <end>)."`
+     7. The transaction commits atomically. Rejected records are preserved in the database for historical and user-transparency purposes.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Laboran
+    participant Service as ReservationService
+    participant DB as SQLite Engine (BEGIN IMMEDIATE)
+
+    Laboran->>Service: Approve Reservation #10 (09:00 - 11:00)
+    Service->>DB: Execute BEGIN IMMEDIATE (Acquires Write Lock Upfront)
+    Service->>DB: Query existing APPROVED overlaps for Equipment
+    alt Overlap Detected (Race Condition)
+        Service-->>Laboran: Error: Overlapping reservation approved concurrently
+        Service->>DB: ROLLBACK Transaction
+    else No approved conflict
+        Service->>DB: Check Equipment Eligibility (Status & is_manually_restricted)
+        alt Equipment Ineligible (Restricted / Out of Service)
+            Service-->>Laboran: Error: Equipment is restricted or out of service
+            Service->>DB: ROLLBACK Transaction
+        else Equipment Eligible
+            Service->>DB: UPDATE Reservation #10 -> 'APPROVED'
+            Service->>DB: SELECT & UPDATE overlapping PENDING reservations -> 'REJECTED'<br/>(System Reason: Conflict with approved #10)
+            Service->>DB: COMMIT Transaction (Releases Lock)
+            Service-->>Laboran: Success: Approved #10, Auto-rejected #12
+        end
+    end
+```
+
+### 5.3 Incident Severity, Equipment Restriction & Responsibility Separation
+
+To maintain psychological safety and ensure transparent reporting, the system maintains three distinct concepts:
+1. **Initial Severity (Reported by User)**: `MINOR`, `MODERATE`, or `CRITICAL`.
+2. **Verified Severity (Assessed by Laboran)**: `MINOR`, `MODERATE`, or `CRITICAL`.
+3. **Operational Restriction (Applied to Equipment)**: `AVAILABLE`, `NEEDS_INSPECTION`, or `OUT_OF_SERVICE`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> IncidentReported: Student reports incident
+
+    state IncidentReported {
+        [*] --> CheckInitialSeverity
+        CheckInitialSeverity --> PrecautionaryLockout: initial_severity == CRITICAL
+        CheckInitialSeverity --> FlagInspection: initial_severity in [MINOR, MODERATE]
+        
+        PrecautionaryLockout --> EquipmentOutOfService: Equipment -> OUT_OF_SERVICE
+        FlagInspection --> EquipmentNeedsInspection: Equipment -> NEEDS_INSPECTION
+    }
+
+    IncidentReported --> LaboranAssessment: Laboran inspects asset
+    
+    state LaboranAssessment {
+        [*] --> VerifyTechnicalSeverity
+        VerifyTechnicalSeverity --> DetermineRestriction: Set verified_severity
+        DetermineRestriction --> ManualOverride: Laboran can restrict/unrestrict
+        DetermineRestriction --> IndependentResponsibility: Set responsibility_verdict<br/>(Wear & tear, defect, accident, negligence)
+    }
+
+    LaboranAssessment --> ProposalDrafting: Create Repair/Replacement Proposal
+    ProposalDrafting --> AdminDecision: Admin reviews cost & funding source
+    AdminDecision --> Resolved: Repair complete & asset verified
+    Resolved --> [*]
+```
+
+- **Precautionary Auto-Restriction**:
+  - When a user submits an incident with `initial_severity = 'CRITICAL'`, the system immediately sets the equipment's `operational_status = 'OUT_OF_SERVICE'`. An automated entry is written to `incident_logs`.
+  - When reported with `initial_severity` as `MINOR` or `MODERATE`, the equipment's `operational_status` is updated to `NEEDS_INSPECTION`. Reservations remain permissible unless manually restricted.
+- **Laboran Manual Restriction & Assessment**:
+  - During inspection, the Laboran determines the `verified_severity` and has the authority to toggle `is_manually_restricted` and set `operational_status` to `OUT_OF_SERVICE` or restore it to `AVAILABLE`.
+- **Decoupled Responsibility Assessment**:
+  - The reporting user is **never** automatically assigned responsibility.
+  - The Laboran assigns a `responsibility_verdict` (`NORMAL_WEAR_AND_TEAR`, `MANUFACTURER_DEFECT`, `OPERATIONAL_ACCIDENT`, `USER_NEGLIGENCE`, `UNRESOLVED`).
+  - `responsible_party_id` remains `NULL` unless the Laboran explicitly identifies a specific party under a verified finding of negligence.
+- **Decoupled Funding Allocation**:
+  - Laboran specifies a proposed resolution and funding source (`proposed_funding_source`).
+  - The University Administrator independently reviews the proposal and selects the `final_funding_source` (`FACULTY_BUDGET`, `LAB_BUDGET`, `EQUIPMENT_WARRANTY`, `INDIVIDUAL_RESTITUTION`) upon approval or rejection.
+
+---
+
+## 6. Confirmed MVP Scope & Excluded Features
+
+### 6.1 Included in MVP (Core Requirements)
+1. **Multi-Role Access Control**: 4 roles (`ADMIN`, `LAB_ASSISTANT`, `STUDENT`, `RESEARCHER`) with route protection and menu filtering.
+2. **Demo Login Interface**: Dedicated demo section on the login screen authenticating against 4 seeded accounts (`admin@ui.ac.id`, `laboran@ui.ac.id`, `student@ui.ac.id`, `researcher@ui.ac.id`).
+3. **Six FFUI Laboratory Records**: Dedicated inventory separation across all six official pharmacy labs.
+4. **Equipment Inventory with Asset Codes**: Unique asset tracking, condition tracking, and operational status management.
+5. **Reagent Inventory & Alerts**: Batch numbers, quantities, storage units, low-stock visual badges, and approaching-expiry / expired alerts.
+6. **Reservation Management Engine**: Future timeslot booking, 30-minute minimum duration, and Option A transactional conflict resolution with automatic rejection of competing pending slots.
+7. **Incident Management & Tracking**: Blame-free reporting, precautionary critical auto-restriction, Laboran manual overrides, and audit timeline logs.
+8. **Repair/Replacement Approvals**: Separation of responsibility from funding, draft proposal submission, and simulated administrator approval/rejection.
+9. **Role-Tailored Dashboards**: Summary metrics tailored to Admin, Laboran, and Student/Researcher needs.
+10. **Demo Reset Utility**: Administrative endpoint/interface (`POST /admin/reset-demo-data`) strictly restricted to the `ADMIN` role. Requires explicit user confirmation (via a confirmation modal with a deliberate confirmation prompt) before execution to eliminate accidental triggers during presentations. Re-executes the database seeder inside an atomic transaction.
+
+### 6.2 Excluded from MVP (Deferred Future Scope)
+- Real University of Indonesia Single Sign-On (SSO / LDAP integration).
+- Real integration with FFUI financial, procurement, or ERP software.
+- Automated email, SMS, or WhatsApp notification gateways.
+- Reagent checkout, borrowing, consumption logging, or pipette-level decrementing.
+- Direct hardware/IoT integration with laboratory instruments.
+- Barcode/QR code camera scanner integration.
+- Chemical safety data sheet (MSDS/SDS) document parsing.
+
+---
+
+## 7. Implementation Roadmap
+
+The development is divided into 6 sequential sprints. Each sprint builds upon working functionality to ensure a demonstrable prototype at all stages.
+
+```mermaid
+gantt
+    title LabTrack Development Sprints
+    dateFormat  YYYY-MM-DD
+    section Sprint 1
+    Project Setup & SQLAlchemy Models      :s1a, 2026-11-10, 2d
+    Database Seeder & Demo Accounts        :s1b, after s1a, 1d
+    Session Auth & Layout Shell            :s1c, after s1b, 1d
+    section Sprint 2
+    Equipment Catalog (Asset Codes)        :s2a, 2026-11-14, 2d
+    Reagent Inventory & Warning Badges     :s2b, after s2a, 1d
+    section Sprint 3
+    Reservation Submission Form            :s3a, 2026-11-17, 1d
+    Transactional Approval Engine          :s3b, after s3a, 2d
+    section Sprint 4
+    Blame-Free Damage Reporting UI         :s4a, 2026-11-20, 1d
+    Precautionary Lockout & Laboran Review :s4b, after s4a, 2d
+    section Sprint 5
+    Responsibility Verdict Recording       :s5a, 2026-11-23, 1d
+    Admin Funding Approval Workflow        :s5b, after s5a, 2d
+    section Sprint 6
+    Role Dashboards & Demo Reset           :s6a, 2026-11-26, 2d
+    Full Verification & Test Matrix        :s6b, after s6a, 1d
+```
+
+### Sprint Deliverables
+
+- **Sprint 1: Architecture, Data Models, Seeder & Authentication**
+  - Initialize FastAPI project layout, configurations, and SQLite database engine.
+  - Implement SQLAlchemy models for all 9 entities.
+  - Create `seed_data.py` populating the 6 FFUI labs, 4 role-based demo accounts, representative pharmacy equipment (e.g., UV-Vis Spectrophotometer, Dissolution Tester, HPLC), and sample reagent batches.
+  - Build the Login view featuring the **Demo Login** section with 1-click authentication for all 4 roles.
+- **Sprint 2: Laboratory Catalog & Reagent Monitoring**
+  - Implement Equipment listing, multi-lab filter, and detail views.
+  - Implement Reagent catalog displaying batch numbers, quantities, and threshold warning badges.
+  - Equip Laboran and Admin roles with CRUD capabilities for laboratory inventory.
+- **Sprint 3: Reservation Engine & Option A Conflict Handling**
+  - Implement booking submission interface (start/end datetime picker, purpose, duration validation $\ge 30$ mins).
+  - Build Laboran reservation review queue.
+  - Implement atomic database approval transaction: verifying availability, setting `APPROVED`, and automatically rejecting overlapping `PENDING` bookings with system-generated explanations.
+- **Sprint 4: Incident Reporting, Triage & Equipment Restriction**
+  - Implement blame-free damage reporting interface for Students and Researchers.
+  - Implement automatic precautionary status update: `CRITICAL` reports immediately set equipment to `OUT_OF_SERVICE`.
+  - Build Laboran assessment interface: technical diagnosis, verified severity, manual restriction toggle, and audit log generation.
+- **Sprint 5: Responsibility Verdicts & Simulated Funding Approvals**
+  - Implement Laboran proposal interface: record technical responsibility verdict, proposal resolution type, estimated IDR cost, and proposed funding source.
+  - Implement Administrator review screen: approve or reject proposals, adjust funding source allocation, and transition equipment status to `UNDER_MAINTENANCE`.
+  - Implement repair completion action: restoring equipment operational status to `AVAILABLE` and closing the incident.
+- **Sprint 6: Role Dashboards, Verification & Demo Polish**
+  - Implement role-specific dashboards (Admin global metrics, Laboran lab operational status, Student active bookings).
+  - Implement `/admin/reset-demo-data` endpoint strictly restricted to the `ADMIN` role with an explicit confirmation modal to allow safe database resets during presentations.
+  - Execute end-to-end testing across all edge cases.
+
+---
+
+## 8. Testing & Verification Checklist
+
+### 8.1 Reservation Conflict & Concurrency Matrix
+
+| Test ID | Test Scenario | Input Time Range | Existing Database State | Expected Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| **TC-RES-01** | Coexisting Pending Requests | User A: 09:00 - 11:00<br>User B: 10:00 - 12:00 | Both submitted for same equipment | **PASS**: Both records saved as `PENDING`. |
+| **TC-RES-02** | Exact Adjacent Booking | 11:00 - 13:00 | Existing `APPROVED`: 09:00 - 11:00 | **PASS**: Allowed and approved; zero overlap detected. |
+| **TC-RES-03** | Option A Auto-Rejection | Laboran approves User A (09:00 - 11:00) | User B is `PENDING` (10:00 - 12:00) | **PASS**: User A becomes `APPROVED`. User B is automatically transitioned to `REJECTED` with system explanation. |
+| **TC-RES-04** | Partial Start Overlap Approval | 08:30 - 09:30 | Existing `APPROVED`: 09:00 - 11:00 | **BLOCKED**: Laboran approval blocked by transaction validation. |
+| **TC-RES-05** | Enclosing Interval Approval | 08:00 - 12:00 | Existing `APPROVED`: 09:00 - 11:00 | **BLOCKED**: Overlap detected across entire existing slot. |
+| **TC-RES-06** | Contained Interval Approval | 09:30 - 10:30 | Existing `APPROVED`: 09:00 - 11:00 | **BLOCKED**: Overlap detected within existing slot. |
+| **TC-RES-07A** | Out-of-Service Asset Booking | Any timeslot | Equipment `operational_status == 'OUT_OF_SERVICE'` | **BLOCKED**: Submission form disabled; approval rejected. |
+| **TC-RES-07B** | Under-Maintenance Asset Booking | Any timeslot | Equipment `operational_status == 'UNDER_MAINTENANCE'` | **BLOCKED**: Submission form disabled; approval rejected. |
+| **TC-RES-07C** | Manually Restricted Asset Booking | Any timeslot | Equipment `NEEDS_INSPECTION` with `is_manually_restricted == TRUE` | **BLOCKED**: Submission form disabled; approval rejected. |
+| **TC-RES-07D** | Unrestricted Inspection Booking | Any timeslot | Equipment `NEEDS_INSPECTION` with `is_manually_restricted == FALSE` | **ALLOWED**: Submission permitted with informational advisory notice. |
+| **TC-RES-08** | Minimum Duration Check | 09:00 - 09:20 (20 mins) | Empty calendar | **BLOCKED**: Fails 30-minute minimum duration validation. |
+| **TC-RES-09** | Past Date Booking | 2020-01-01 09:00 - 11:00 | Empty calendar | **BLOCKED**: Fails future-time validation. |
+
+### 8.2 Incident & Restriction Verification Matrix
+
+| Test ID | Test Scenario | Trigger Action | Initial Equipment Status | Expected Final States |
+| :--- | :--- | :--- | :--- | :--- |
+| **TC-INC-01** | Minor Incident Report | Student reports minor surface stain | `AVAILABLE` | Incident: `REPORTED`<br>Equipment: `NEEDS_INSPECTION`, `is_manually_restricted = FALSE` (Reservations allowed). |
+| **TC-INC-02** | Critical Incident Report | Student reports burning motor odor | `AVAILABLE` | Incident: `REPORTED`<br>Equipment: `OUT_OF_SERVICE` (Reservations blocked). |
+| **TC-INC-03** | Laboran Manual Restriction | Laboran determines equipment is unsafe during inspection | `NEEDS_INSPECTION` | Equipment `is_manually_restricted` set to `TRUE`, `operational_status` set to `OUT_OF_SERVICE`. Entry appended to `incident_logs`. |
+| **TC-INC-04** | Blame-Free Reporting | Student submits incident report | N/A | Incident created; `responsible_party_id` is `NULL`. |
+
+### 8.3 Responsibility & Funding Separation Matrix
+
+| Test ID | Test Scenario | Action | Expected Behavior |
+| :--- | :--- | :--- | :--- |
+| **TC-FIN-01** | Wear-and-Tear Finding | Laboran diagnoses motor brush depletion | `responsibility_verdict` = `NORMAL_WEAR_AND_TEAR`. `responsible_party_id` is `NULL`. |
+| **TC-FIN-02** | Funding Source Divergence | Laboran proposes `LAB_BUDGET`; Admin approves under `FACULTY_BUDGET` | `proposed_funding_source` remains `LAB_BUDGET`. `final_funding_source` set to `FACULTY_BUDGET`. Both preserved. |
+| **TC-FIN-03** | Admin Proposal Rejection | Admin rejects high-cost vendor replacement | Proposal -> `REJECTED`. Equipment remains `OUT_OF_SERVICE`. Incident remains open. |
+| **TC-FIN-04** | Incident Resolution Closure | Laboran confirms repair completed | Equipment condition -> `GOOD`, operational status -> `AVAILABLE`. Incident status -> `CLOSED`. |
+
+### 8.4 Security, Access Control & Administration Matrix
+
+| Test ID | Test Scenario | Action | Expected Behavior |
+| :--- | :--- | :--- | :--- |
+| **TC-SEC-01** | Session Cookie Inspection | Inspect signed session cookie in browser DevTools | Cookie contains only minimal identity (`user_id`, `role`, timestamp). Zero plaintext passwords, hashes, or sensitive fields. |
+| **TC-SEC-02** | CSRF Token Validation | Submit state-changing POST request without valid CSRF token | Request rejected with `403 Forbidden` / CSRF validation error. |
+| **TC-ADM-01** | Unauthorized Demo Reset | Student or Laboran sends POST to `/admin/reset-demo-data` | Access denied with `403 Forbidden`. |
+| **TC-ADM-02** | Admin Demo Reset with Confirmation | Admin triggers reset and confirms prompt | Database is wiped and cleanly re-seeded with initial FFUI sample records. |
+
+---
+
+## 9. Remaining Assumptions & Notes
+
+The following points represent operational assumptions adopted to ensure realistic delivery of the academic prototype:
+
+> [!NOTE]
+> **Academic Simulation Notice**: The operational and financial workflows outlined below are assumed simplifications for the purpose of demonstrating software capabilities in a university assignment. They do not represent official, verified institutional policies of the Faculty of Pharmacy, Universitas Indonesia.
+
+1. **Flexible Operating Hours**: Reservations are permitted 24 hours a day, 7 days a week, with a minimum 30-minute block. Enforcing departmental working hours (e.g., 08:00 - 17:00 WIB) is deferred as a future configuration setting.
+2. **Deterministic Conflict Cancellation**: When an approved booking causes competing pending bookings to be rejected, the system does not automatically attempt to reschedule rejected users to adjacent open slots. Users must submit a new request.
+3. **Reagent Scope**: Reagent quantities in the MVP serve as inventory records and alert indicators. They do not automatically decrement upon equipment reservations.
+4. **Demo Account Persistence**: Demo accounts are seeded with predefined credentials. When an evaluator clicks a Demo Login button, the system authenticates the seeded user account through normal session authentication, rather than artificially mutating an active session's role.
+5. **Timezone Representation**: All datetime records are stored in UTC and rendered in Western Indonesia Time (WIB / UTC+7) across the user interface.
+
+---
+*End of Technical Architecture and Implementation Plan.*

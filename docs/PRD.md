@@ -1,213 +1,244 @@
 # LabTrack — Product Requirements Document (PRD)
 
-**Version:** 0.2  
-**Date:** November 1, 2026  
-**Project type:** Individual Pharmacy AI Project  
-**Application type:** Web Application
+**Version:** 1.0  
+**Date:** November 10, 2026  
+**Status:** Approved for Implementation  
+**Project Type:** Individual Pharmacy AI Project  
+**Application Type:** Web Application (Unified Python / FastAPI / Jinja2 / SQLite)  
+**Target Institution:** Faculty of Pharmacy, Universitas Indonesia (FFUI)  
+
+---
 
 ## 1. Project Overview
 
-LabTrack is a centralized Laboratory Equipment & Reagent Management System designed to support teaching and research laboratory operations across multiple laboratories within one university.
+LabTrack is a centralized web-based Laboratory Equipment & Reagent Management System designed to support teaching and research laboratory operations across multiple laboratories within the Faculty of Pharmacy, Universitas Indonesia (FFUI).
 
-The application provides a platform for managing laboratory equipment, reagent inventories, equipment reservations, equipment damage incidents, and repair or replacement monitoring.
+The application provides a platform for managing laboratory equipment inventories, reagent stocks and expiration monitoring, timeslot-based equipment reservations, blame-free equipment damage reporting, and repair or replacement approval workflows.
 
 LabTrack aims to improve resource visibility, inventory organization, reservation coordination, equipment accountability, and administrative efficiency.
 
+---
+
 ## 2. Problem Statement
 
-Laboratories manage various resources, including equipment, instruments, chemicals, and reagents. Managing these resources across multiple laboratories can become challenging when inventory records, reservations, and equipment incidents are documented separately.
+Laboratories manage various resources, including heavy analytical instruments, specialized bench equipment, chemicals, and reagents. Managing these resources across multiple laboratories can become challenging when inventory records, reservations, and equipment incidents are documented separately.
 
 Potential operational problems include:
-
-- Difficulty monitoring equipment availability.
+- Difficulty monitoring equipment availability in real time.
 - Reservation conflicts caused by decentralized scheduling through informal communication channels.
-- Limited visibility of reagent quantities and expiration dates.
-- Difficulty documenting damaged equipment and tracking its resolution.
-- Complicated repair or replacement processes, particularly for expensive equipment or components requiring institutional approval.
-- Limited visibility of laboratory resources across different departments.
+- Limited visibility of reagent quantities and expiration dates, risking expired chemical usage in student practicums.
+- Fear or reluctance to report damaged equipment due to automatic or unwarranted personal blame.
+- Complex repair or replacement processes requiring institutional approval, often delayed by untracked paperwork.
+- Siloed laboratory resource tracking across different pharmacy departments.
 
-LabTrack aims to address these challenges through a centralized digital management platform.
+> [!NOTE]
+> LabTrack is an academic prototype using fictional sample data for demonstration purposes. It does not represent actual laboratory stock or official university management systems.
 
-These are proposed problems for the prototype and have not yet been verified through a formal operational assessment of the university laboratories.
+---
 
 ## 3. Project Objectives
 
-1. Centralize laboratory equipment and reagent inventory records.
-2. Improve equipment reservation coordination and prevent scheduling conflicts.
-3. Facilitate documentation and monitoring of equipment damage incidents.
-4. Track equipment repair and replacement proposals, including approval status.
-5. Monitor reagent quantities, batches, and expiration dates.
-6. Provide laboratory-specific and university-wide resource monitoring.
+1. Centralize laboratory equipment and reagent inventory records across six pharmacy laboratories.
+2. Coordinate timeslot-based equipment reservations and strictly prevent scheduling conflicts.
+3. Facilitate objective, blame-free documentation and technical monitoring of equipment damage incidents.
+4. Track equipment repair and replacement proposals, separating technical responsibility from administrative funding approvals.
+5. Monitor reagent quantities, batch numbers, storage locations, and expiration dates with proactive visual warnings.
+6. Provide role-tailored dashboards for university administrators, laboratory assistants, students, and researchers.
 
-## 4. Target Users
+---
 
-| User role | Main responsibilities |
+## 4. Target Users and Access Control
+
+| User Role | Main Responsibilities & Permissions |
 |---|---|
-| University Administrator | Manage laboratories, users, and university-wide resources and oversee incident resolutions |
-| Laboratory Assistant | Manage assigned laboratory inventory, reservations, and equipment incidents |
-| Student | View equipment availability, submit reservations, and report equipment incidents |
-| Researcher | Access laboratory resources, submit reservations, and report equipment incidents |
+| **University Administrator** | Manage laboratories and users; view faculty-wide dashboards; review and record final decisions on repair and replacement funding proposals; trigger confirmed demo data resets. |
+| **Laboratory Assistant (*Laboran*)** | Manage inventory for assigned laboratory unit(s); review, approve, or reject reservation requests; conduct technical assessments on damaged equipment; manually restrict/unrestrict equipment; draft repair/replacement proposals. |
+| **Student** | View equipment and reagent availability across all laboratories; submit equipment reservation requests; report damaged or malfunctioning equipment without automatic blame. |
+| **Researcher** | Access laboratory resources; submit equipment reservation requests; report equipment incidents. |
 
-## 5. Laboratory Structure
+### 4.1 Demo Authentication
+To facilitate smooth academic grading and demonstration without compromising role-based authorization:
+- A dedicated **Demo Login** interface is available on the login screen.
+- Four separate seeded accounts (`admin@ui.ac.id`, `laboran@ui.ac.id`, `student@ui.ac.id`, `researcher@ui.ac.id`) provide authentic 1-click login into each role.
+- Demo login authenticates through normal session handling and does not bypass application authorization rules.
 
-The initial prototype will represent six laboratory units at the Faculty of Pharmacy, Universitas Indonesia:
+---
 
-1. Laboratorium Farmakologi – Farmasi Klinik
-2. Laboratorium Farmasetika dan Teknologi Farmasi
-3. Laboratorium Farmasi Klinis dan Farmasi Sosial
-4. Laboratorium Kimia Farmasi-Medisinal dan Bioanalisis
-5. Laboratorium Mikrobiologi dan Bioteknologi Farmasi
-6. Laboratorium Fitokimia dan Farmakognosi
+## 5. Laboratory Coverage
 
-Each laboratory will have its own equipment inventory, reagent inventory, reservation records, and incident records.
+The prototype represents six laboratory units at the Faculty of Pharmacy, Universitas Indonesia:
+
+1. **Laboratorium Farmakologi – Farmasi Klinik** (`LAB-FARKLIN`)
+2. **Laboratorium Farmasetika dan Teknologi Farmasi** (`LAB-FARMASETIKA`)
+3. **Laboratorium Farmasi Klinis dan Farmasi Sosial** (`LAB-SOSTIK`)
+4. **Laboratorium Kimia Farmasi-Medisinal dan Bioanalisis** (`LAB-KFM`)
+5. **Laboratorium Mikrobiologi dan Bioteknologi Farmasi** (`LAB-MIKRO`)
+6. **Laboratorium Fitokimia dan Farmakognosi** (`LAB-FITOKIMIA`)
+
+Each laboratory maintains its own inventory of equipment assets, reagent batches, reservation schedules, and incident records. Laboratory Assistants can be assigned to one or more laboratories via a flexible relationship.
+
+---
 
 ## 6. Functional Requirements
 
-### FR-01: User Management and Access Control
-
-- Users can log in to the application.
-- The application distinguishes four user roles.
-- Access to features and laboratory records depends on user permissions.
+### FR-01: User Management, Access Control & Demo Authentication
+- The application distinguishes four user roles: University Administrator, Laboratory Assistant, Student, and Researcher.
+- Access to features, administrative approvals, and laboratory records depends on user permissions.
+- Laboratory Assistants can be assigned to one or multiple laboratory units.
+- A Demo Login interface provides 1-click authentication into seeded demo accounts for each role without bypassing authorization logic.
 
 ### FR-02: Laboratory Management
-
-- Administrators can manage laboratory records.
-- Each laboratory has separate equipment and reagent inventories.
-- Users can access laboratories according to their assigned permissions.
+- Administrators can view and manage laboratory records.
+- Each laboratory segregates equipment and reagent inventories.
+- Users can view laboratory profiles, room locations, and resource listings.
 
 ### FR-03: Equipment Management
+- Each physical equipment item is tracked as an individual reservable asset with a unique asset code (e.g., `EQ-KFM-001`).
+- Equipment records include name, asset code, laboratory, brand/model, storage location, physical condition (`EXCELLENT`, `GOOD`, `FAIR`, `DAMAGED`), operational status (`AVAILABLE`, `NEEDS_INSPECTION`, `OUT_OF_SERVICE`, `UNDER_MAINTENANCE`), and a manual restriction flag (`is_manually_restricted`).
+- Users can search and filter equipment records by laboratory, operational status, and condition.
+- Equipment operational status reflects reported incidents and administrative actions.
 
-- Authorized users can add, view, edit, and manage equipment records.
-- Equipment records include equipment name, identification code, laboratory, quantity, condition, storage location, and availability status.
-- Users can search and filter equipment records.
-- Equipment status should reflect relevant reservations and reported incidents.
-
-### FR-04: Reagent Management
-
-- Authorized users can add, view, edit, and manage reagent records.
-- Reagent records include reagent name, batch number, quantity, unit, laboratory, storage location, and expiration date.
-- Users can search and filter reagent records.
-- The application identifies reagents with low stock or approaching expiration dates.
+### FR-04: Reagent Management (Inventory & Alerts Only)
+- Reagent management is strictly scoped to inventory tracking and alerts; borrowing, checkout, and consumption tracking are out of scope.
+- Reagent records include reagent name, batch number, quantity, measurement unit (`mL`, `L`, `g`, `kg`, `bottle`), laboratory, storage location, expiration date, and minimum stock threshold.
+- The application automatically displays visual warning badges for:
+  - Low stock (`quantity <= min_threshold`).
+  - Approaching expiration (within 30 days).
+  - Expired reagents.
+- Users can search and filter reagents across laboratories.
 
 ### FR-05: Equipment Reservation Management
-
-- Students and researchers can submit equipment reservation requests.
-- Reservation requests include the selected equipment, laboratory, intended date, and time.
-- Laboratory assistants can approve or reject requests for their assigned laboratories.
-- The application checks equipment availability before confirming reservations.
-- Conflicting approved reservations must not be allowed.
-- Users can view their reservation status and upcoming reservations.
+- Timeslot-based reservations coordinate on-site bench usage of stationary laboratory instruments.
+- Reservation requests require the selected equipment asset, intended date, start time, end time, and research/practicum purpose.
+- **Validation Rules**: Start time must be in the future, end time must be later than start time, minimum duration is 30 minutes, and flexible 24/7 operating hours are supported.
+- **Equipment Eligibility**: Equipment can be reserved and approved if `operational_status == 'AVAILABLE'`, or if `operational_status == 'NEEDS_INSPECTION'` AND `is_manually_restricted == FALSE`. Equipment that is `OUT_OF_SERVICE`, `UNDER_MAINTENANCE`, or flagged `is_manually_restricted == TRUE` cannot be booked or approved.
+- **Pending Coexistence**: Multiple users may submit overlapping reservation requests for the same equipment, entering the `PENDING` state.
+- **Option A Conflict Prevention**:
+  - Laboratory Assistants review requests for their assigned laboratories.
+  - Approval executes inside an atomic `BEGIN IMMEDIATE` database transaction that re-verifies availability and checks for conflicting approved bookings.
+  - Upon approval, the application automatically rejects all competing `PENDING` reservations that overlap with the approved slot for that equipment, recording a clear system-generated rejection reason.
+  - Exact adjacent non-overlapping slots (e.g., 09:00–11:00 and 11:00–13:00) are explicitly permitted.
+  - Rejected reservation records are preserved for historical reference and user notification.
+  - All decisions record reviewer ID, review timestamp, and rejection reasons.
 
 ### FR-06: Equipment Incident Management
-
-- Authorized users can report damaged, broken, or malfunctioning equipment.
-- Incident reports include equipment identification, laboratory, date, description, reporter, and supporting documentation where available.
-- Laboratory assistants can review and update incident records.
-- The application can record assessment findings and proposed responsible parties, where applicable.
-- The application tracks incident status and resolution progress.
+- Authorized users (students, researchers, staff) can report damaged, broken, or malfunctioning equipment.
+- **Blame-Free Reporting**: Reporting requires equipment identification, date, observed symptoms, and initial severity (`MINOR`, `MODERATE`, `CRITICAL`). The reporter is **never** automatically assigned responsibility or financial liability.
+- **Precautionary Equipment Restriction**:
+  - A user-reported `CRITICAL` incident immediately sets equipment operational status to `OUT_OF_SERVICE`.
+  - A user-reported `MINOR` or `MODERATE` incident sets equipment operational status to `NEEDS_INSPECTION`, allowing normal operation until technical inspection.
+- **Laboran Technical Assessment**:
+  - The Laboratory Assistant inspects the equipment, diagnoses technical findings, verifies severity (`MINOR`, `MODERATE`, `CRITICAL`), and can manually toggle `is_manually_restricted` or set operational status.
+  - The Laboran assigns an independent technical responsibility verdict (`NORMAL_WEAR_AND_TEAR`, `MANUFACTURER_DEFECT`, `OPERATIONAL_ACCIDENT`, `USER_NEGLIGENCE`, `UNRESOLVED`). `responsible_party_id` remains `NULL` unless verified negligence is established.
+- **Incident Audit Timeline**: All status transitions, restrictions, and assessments are recorded in `incident_logs`.
 
 ### FR-07: Equipment Repair and Replacement Tracking
+- Equipment incidents with damage can have proposed resolutions drafted by the Laboratory Assistant: Internal Repair, Vendor Service, or Full Equipment Replacement.
+- The proposal records estimated cost (IDR), justification, and a proposed funding source (`LAB_BUDGET`, `FACULTY_BUDGET`, `EQUIPMENT_WARRANTY`, `INDIVIDUAL_RESTITUTION`).
+- **Simulated Administrative Approval**:
+  - Authorized Administrators review pending proposals, recording approval or rejection decisions, final approved cost caps, and confirmed funding sources independently of the Laboran's draft.
+  - Approved proposals transition equipment status to `UNDER_MAINTENANCE`.
+  - When repairs are verified complete, the Laboran marks the incident as `RESOLVED`/`CLOSED`, restoring equipment operational status to `AVAILABLE`.
 
-- Equipment incidents can have proposed resolutions, including repair, individual replacement, laboratory-funded replacement, or institutionally funded replacement.
-- The application records estimated costs where applicable.
-- Incidents requiring administrative or institutional approval can be marked as awaiting approval.
-- Authorized administrators can record approval or rejection decisions.
-- The application tracks the progress of approved repairs or replacements.
-- Resolved incidents can be closed and linked to updated equipment records.
+### FR-08: Dashboard and Administration
+- Role-tailored dashboards display relevant operational metrics:
+  - **Administrator**: University-wide inventory summary, pending funding proposals, critical incidents across all 6 laboratories.
+  - **Laboratory Assistant**: Assigned laboratory metrics, pending reservation queue, active equipment alerts, reagents near expiry or low in stock.
+  - **Student / Researcher**: Upcoming approved reservations, pending booking statuses, reported incident resolution updates.
+- **Administrative Demo Reset Utility**: Administrators can trigger a complete database reset to initial seed data via `POST /admin/reset-demo-data`. The action requires explicit confirmation via a confirmation modal to prevent accidental data erasure.
 
-### FR-08: Dashboard and Notifications
-
-- The dashboard displays relevant laboratory resource information.
-- Administrators can view university-wide summaries.
-- Laboratory assistants can view summaries for assigned laboratories.
-- The dashboard highlights low-stock reagents, approaching expiration dates, pending reservations, and unresolved equipment incidents.
+---
 
 ## 7. Non-Functional Requirements
 
 ### NFR-01: Usability
-The interface should be intuitive, organized, and accessible to users with different levels of technical experience.
+The user interface must be clean, structured, and accessible to students, laboratory assistants, and faculty staff without requiring technical training. Visual badges and status indicators provide immediate clarity on inventory and booking states.
 
-### NFR-02: Data Integrity
-The application should prevent conflicting reservations, invalid inventory quantities, and inconsistent equipment status records.
+### NFR-02: Data Integrity & Concurrency Safety
+The application must strictly prevent conflicting approved reservations, invalid inventory states, and race conditions. Reservation approvals must utilize SQLite `BEGIN IMMEDIATE` transaction locking with in-transaction conflict queries.
 
-### NFR-03: Access Control
-Users should only be able to perform actions permitted by their assigned roles and laboratory access.
+### NFR-03: Security & Access Control
+- Access to routes, forms, and actions is enforced by role-based middleware.
+- Signed session cookies must use `HttpOnly=True` and `SameSite="Lax"`, storing only minimal identity references (`user_id`, `role`, timestamp). Passwords, password hashes, and sensitive personal data must never be stored in cookies.
+- Application secret keys must be loaded securely from environment variables (`SECRET_KEY`), never hardcoded in source code.
+- All state-changing HTML form submissions (POST/PUT/DELETE) must incorporate CSRF token protection.
 
 ### NFR-04: Maintainability
-The application should use a modular structure that allows future features and modifications without unnecessarily affecting existing functionality.
+The application must follow a modular structure separating models, schemas, services, routers, and templates, allowing future expansions without breaking core functionality.
 
 ### NFR-05: Responsiveness
-The application should provide a usable interface on common desktop and mobile screen sizes.
+The user interface must render cleanly and remain usable on desktop, tablet, and mobile web browsers using Tailwind CSS utility styling.
+
+---
 
 ## 8. Data Requirements
 
-The application will manage the following primary data entities:
+The application manages nine primary data entities:
 
-- Users
-- Laboratories
-- Equipment
-- Reagents
-- Reservations
-- Equipment Incidents
-- Repair and Replacement Proposals
+1. **`laboratories`**: The 6 Faculty of Pharmacy laboratory units.
+2. **`users`**: System user accounts across all 4 roles.
+3. **`user_laboratories`**: M:N junction mapping Laboratory Assistants to assigned laboratories.
+4. **`equipment`**: Individual physical assets tracked by unique asset codes.
+5. **`reagents`**: Chemical batches, stock quantities, and expiry dates.
+6. **`reservations`**: Timeslot booking records with audit timestamps and reviewer notes.
+7. **`equipment_incidents`**: Damage and malfunction reports, technical assessments, and responsibility verdicts.
+8. **`incident_logs`**: Audit trail timeline of status changes and restriction actions.
+9. **`repair_proposals`**: Repair and replacement proposals with separate proposed and final approved funding sources.
 
-Relationships include:
-
-- Each laboratory can contain multiple equipment and reagent records.
-- Each reservation is associated with a user, equipment item, and requested time.
-- Each incident is associated with an equipment item, laboratory, and reporting user.
-- Each incident may have one or more proposed resolution records.
-- Each resolution proposal can have an approval status and estimated cost.
+---
 
 ## 9. MVP Scope and Limitations
 
-**Included in the MVP:**
+### Included in the MVP:
+- Four user roles with role-based route protection.
+- Demo Login interface with 4 dedicated seeded accounts.
+- Six laboratory units pre-populated with fictional sample data.
+- Equipment inventory with unique asset codes, condition tracking, and operational statuses.
+- Reagent inventory with batch numbers, units, low-stock warnings, and expiration alerts.
+- Timeslot-based equipment reservation with 30-minute minimum duration and flexible operating hours.
+- Reservation conflict engine with `BEGIN IMMEDIATE` transaction safety and Option A auto-rejection of competing pending slots.
+- Blame-free incident reporting with precautionary critical lockout and Laboran manual restriction overrides.
+- Incident assessment separating technical responsibility from funding decisions.
+- Simulated repair and replacement proposal tracking with Administrator approval workflows.
+- Role-tailored dashboards and an Admin-only confirmed demo reset utility.
 
-- Four user roles.
-- Six laboratory units with fictional sample inventory data.
-- Equipment inventory management.
-- Reagent inventory management.
-- Equipment reservation and approval.
-- Basic reservation conflict prevention.
-- Equipment incident reporting and monitoring.
-- Basic repair and replacement proposal tracking.
-- Dashboard with inventory alerts and pending activities.
+### Excluded from the MVP:
+- Real University of Indonesia Single Sign-On (SSO / LDAP integration).
+- Integration with official FFUI accounting, procurement, or ERP databases.
+- Automated email, SMS, or WhatsApp notification delivery.
+- Reagent borrowing, checkout, usage tracking, or automatic stock decrementing upon reservation.
+- Advanced maintenance calibration schedules or live instrument telemetry.
+- Direct barcode/QR code camera scanner integration.
+- Chemical Safety Data Sheet (MSDS/SDS) document parsing.
 
-**Excluded from the initial MVP:**
-
-- Real university authentication integration.
-- Actual FFUI inventory database integration.
-- Automated email or WhatsApp notifications.
-- Full financial and procurement management.
-- Advanced maintenance scheduling and calibration management.
-- Direct integration with laboratory instruments.
-- Complex chemical hazard and regulatory compliance management.
-
-All initial inventory records will use fictional sample data.
-
-The incident management module will simulate administrative approval workflows. It will not represent an actual university financial or procurement approval system.
+---
 
 ## 10. Acceptance Criteria
 
-The MVP will be considered functional when:
+The MVP will be considered fully functional when:
 
-1. Users can log in and access features according to their roles.
-2. Administrators can manage all six laboratories.
-3. Authorized users can perform basic equipment and reagent inventory operations.
-4. Students and researchers can submit equipment reservation requests.
-5. Laboratory assistants can approve or reject reservation requests.
-6. The application prevents overlapping approved reservations for the same equipment.
-7. Users can report equipment damage incidents.
-8. Authorized users can review incidents and record proposed resolutions.
-9. The application can track repair or replacement approval statuses.
-10. The dashboard displays relevant inventory alerts, reservation activities, and unresolved incidents.
+1. Users can authenticate via standard login or the 1-click Demo Login panel for all 4 roles.
+2. Administrators can view and manage all six laboratories and execute confirmed demo resets.
+3. Authorized users can perform equipment and reagent inventory operations, observing stock and expiry warning badges.
+4. Students and researchers can submit equipment reservation requests meeting the 30-minute minimum and future-time constraints.
+5. Ineligible equipment (`OUT_OF_SERVICE`, `UNDER_MAINTENANCE`, or `is_manually_restricted == TRUE`) cannot be reserved or approved.
+6. Laboran approval of a reservation atomically transitions the record to `APPROVED` and automatically rejects all overlapping `PENDING` reservations on the same asset with an explanatory note.
+7. Exact adjacent non-overlapping reservations are successfully permitted.
+8. Users can report equipment damage without automatic blame; critical reports immediately set equipment to `OUT_OF_SERVICE`, while minor reports flag equipment as `NEEDS_INSPECTION`.
+9. Laboratory Assistants can verify technical severity, record an independent responsibility verdict, manually restrict equipment, and submit repair/replacement proposals.
+10. Administrators can independently approve or reject proposals, adjust funding allocations, and transition equipment back to `AVAILABLE` upon verified repair completion.
+
+---
 
 ## 11. Future Development Possibilities
 
+- Configurable laboratory operating hours and holiday schedules.
+- Reagent stock movement, usage logs, and automated consumption calculation.
+- Chemical safety information and Safety Data Sheet (SDS) management.
 - Equipment maintenance and calibration scheduling.
-- Reagent stock movement and usage tracking.
-- Chemical safety information and Safety Data Sheet management.
-- Advanced usage analytics.
-- QR code-based equipment identification.
-- Cross-laboratory equipment transfers.
-- More detailed procurement and financial approval integration.
+- QR code asset scanning for quick check-ins.
+- Cross-laboratory equipment borrowing and transfer workflows.
+- Formal procurement and financial approval integration.
+
+---
+*End of Product Requirements Document.*
