@@ -1,6 +1,6 @@
 from typing import Generator
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import declarative_base, sessionmaker, Session
+from sqlalchemy.orm import DeclarativeBase, sessionmaker, Session
 from app.core.config import settings
 
 # SQLite connection arguments:
@@ -34,8 +34,9 @@ SessionLocal = sessionmaker(
     future=True,
 )
 
-# Declarative base class for future SQLAlchemy ORM models
-Base = declarative_base()
+# Declarative base class for SQLAlchemy 2.0 ORM models
+class Base(DeclarativeBase):
+    pass
 
 
 def get_db() -> Generator[Session, None, None]:

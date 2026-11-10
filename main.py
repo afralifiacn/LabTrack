@@ -5,6 +5,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.core.config import settings, BASE_DIR
 from app.core.database import engine
+import app.models  # noqa: F401 - Register models with SQLAlchemy metadata
 from app.routers import dashboard
 
 # Initialize FastAPI application
