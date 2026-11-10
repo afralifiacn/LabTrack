@@ -13,6 +13,7 @@ from app.core.config import (
     validate_secret_key,
 )
 from app.core.database import create_session_factory
+from app.routers import auth
 from app.routers import dashboard
 
 
@@ -74,4 +75,5 @@ def create_app(settings: Settings, database_engine: Engine) -> FastAPI:
         }
 
     app.include_router(dashboard.router)
+    app.include_router(auth.router)
     return app
