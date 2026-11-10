@@ -1,6 +1,6 @@
 """
 SQLAlchemy ORM models package for LabTrack.
-Exposes the nine primary domain entities and all associated status enums.
+Exposes the domain entities and all associated status enums.
 Importing this package registers all models with Base.metadata.
 """
 
@@ -10,6 +10,7 @@ from app.models.equipment import Equipment
 from app.models.reagent import Reagent
 from app.models.reservation import Reservation
 from app.models.incident import EquipmentIncident, IncidentLog, RepairProposal
+from app.models.inventory_audit import InventoryAudit
 from app.models.enums import (
     UserRole,
     EquipmentCondition,
@@ -23,6 +24,7 @@ from app.models.enums import (
     FundingSource,
     ProposalApprovalStatus,
     IncidentActionType,
+    InventoryAuditAction,
 )
 
 __all__ = [
@@ -36,6 +38,7 @@ __all__ = [
     "EquipmentIncident",
     "IncidentLog",
     "RepairProposal",
+    "InventoryAudit",
     # Domain enums
     "UserRole",
     "EquipmentCondition",
@@ -49,5 +52,6 @@ __all__ = [
     "FundingSource",
     "ProposalApprovalStatus",
     "IncidentActionType",
+    "InventoryAuditAction",
 ]
 

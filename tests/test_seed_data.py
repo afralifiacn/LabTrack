@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import Base
+from app.core.migrations import upgrade_database
 from app.core.security import hash_password, verify_password
 from app.models import (
     Equipment,
@@ -58,6 +59,10 @@ class SeedDataTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.engine.dispose()
+
+    def upgrade_schema(self) -> None:
+        with self.engine.connect() as connection:
+            upgrade_database(connection)
 
     def test_seed_populates_expected_demo_records(self) -> None:
         counts = seed_database(self.engine, TEST_DEMO_PASSWORD)
@@ -159,7 +164,7 @@ class SeedDataTests(unittest.TestCase):
             self.assertEqual(second_counts[table]["existing"], count)
 
     def test_unrelated_records_remain_unchanged(self) -> None:
-        Base.metadata.create_all(self.engine)
+        self.upgrade_schema()
         with Session(self.engine) as session:
             unrelated = Laboratory(
                 name="Unrelated Existing Laboratory",
@@ -181,7 +186,7 @@ class SeedDataTests(unittest.TestCase):
             self.assertEqual(unrelated.description, "Must remain unchanged")
 
     def test_conflict_rolls_back_seed_writes_and_preserves_existing_row(self) -> None:
-        Base.metadata.create_all(self.engine)
+        self.upgrade_schema()
         with Session(self.engine) as session:
             conflicting_lab = Laboratory(
                 name="Unexpected Existing Name",
@@ -219,7 +224,7 @@ class SeedDataTests(unittest.TestCase):
             )
 
     def test_existing_compatible_schema_is_accepted(self) -> None:
-        Base.metadata.create_all(self.engine)
+        self.upgrade_schema()
         counts = seed_database(self.engine, TEST_DEMO_PASSWORD)
         self.assertEqual(counts["laboratories"]["inserted"], 6)
 
@@ -265,13 +270,21 @@ class SeedDataTests(unittest.TestCase):
             )
             self.assertEqual(connection.scalar(text("SELECT COUNT(*) FROM laboratories")), 0)
 
-    def test_empty_database_schema_and_seed_writes_roll_back_together(self) -> None:
+    def test_empty_database_is_migrated_before_seed_transaction(self) -> None:
         with patch("seed_data._seed_records", side_effect=RuntimeError("injected seed failure")):
             with self.assertRaisesRegex(RuntimeError, "injected seed failure"):
                 seed_database(self.engine, TEST_DEMO_PASSWORD)
 
         with self.engine.connect() as connection:
-            self.assertEqual(inspect(connection).get_table_names(), [])
+            tables = set(inspect(connection).get_table_names())
+            self.assertEqual(
+                tables,
+                set(Base.metadata.tables) | {"alembic_version"},
+            )
+            self.assertEqual(
+                connection.scalar(text("SELECT COUNT(*) FROM laboratories")),
+                0,
+            )
 
     def test_cli_database_error_output_never_contains_password_or_hash(self) -> None:
         password = "cli-test-password-that-must-not-be-printed"
@@ -319,7 +332,7 @@ class SeedDataTests(unittest.TestCase):
         with self.assertRaisesRegex(SeedError, "protected development database"):
             create_seed_engine("sqlite:///./labtrack.db")
 
-    def test_all_nine_models_remain_registered_and_schema_is_functional(self) -> None:
+    def test_all_ten_models_remain_registered_and_schema_is_functional(self) -> None:
         expected = {
             "laboratories",
             "users",
@@ -330,11 +343,15 @@ class SeedDataTests(unittest.TestCase):
             "equipment_incidents",
             "incident_logs",
             "repair_proposals",
+            "inventory_audits",
         }
         self.assertEqual(set(Base.metadata.tables), expected)
         seed_database(self.engine, TEST_DEMO_PASSWORD)
         with self.engine.connect() as connection:
-            self.assertEqual(set(inspect(connection).get_table_names()), expected)
+            self.assertEqual(
+                set(inspect(connection).get_table_names()),
+                expected | {"alembic_version"},
+            )
 
 
 if __name__ == "__main__":

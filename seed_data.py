@@ -27,6 +27,7 @@ from sqlalchemy.schema import UniqueConstraint
 
 import app.models
 from app.core.database import Base
+from app.core.migrations import HEAD_REVISION, upgrade_database
 from app.core.security import hash_password, verify_password
 from app.models import (
     Equipment,
@@ -212,7 +213,7 @@ def _normalized_sql(expression: str) -> str:
 def _schema_mismatches(connection: Connection) -> list[str]:
     inspector = inspect(connection)
     expected_names = set(Base.metadata.tables)
-    actual_names = set(inspector.get_table_names())
+    actual_names = set(inspector.get_table_names()) - {"alembic_version"}
     mismatches: list[str] = []
 
     if actual_names != expected_names:
@@ -321,6 +322,20 @@ def _schema_mismatches(connection: Connection) -> list[str]:
         if expected_checks != actual_checks:
             mismatches.append(f"{table_name}: check constraints differ")
 
+    expected_triggers = {
+        "trg_inventory_audits_prevent_update",
+        "trg_inventory_audits_prevent_replace",
+        "trg_inventory_audits_prevent_delete",
+    }
+    actual_triggers = {
+        name
+        for name, in connection.execute(
+            text("SELECT name FROM sqlite_master WHERE type = 'trigger'")
+        ).all()
+    }
+    if actual_triggers != expected_triggers:
+        mismatches.append("inventory audit immutability triggers differ")
+
     return mismatches
 
 
@@ -330,21 +345,60 @@ def _assert_schema_compatible(connection: Connection) -> bool:
         "WHERE type IN ('table', 'view', 'trigger') AND name NOT LIKE 'sqlite_%'"
     ).all()
     if not objects:
-        Base.metadata.create_all(connection)
-        return True
+        raise SeedSchemaError("Schema initialization must complete through Alembic before seeding.")
 
-    if any(object_type != "table" for object_type, _name in objects):
-        raise SeedSchemaError("The target contains views or triggers; refusing to alter a non-empty schema.")
+    object_names = {name for _object_type, name in objects}
+    allowed_triggers = {
+        "trg_inventory_audits_prevent_update",
+        "trg_inventory_audits_prevent_replace",
+        "trg_inventory_audits_prevent_delete",
+    }
+    unexpected_objects = [
+        f"{object_type} {name}"
+        for object_type, name in objects
+        if (object_type == "trigger" and name not in allowed_triggers)
+        or object_type not in {"table", "trigger"}
+    ]
+    if unexpected_objects:
+        raise SeedSchemaError(
+            "The target contains unsupported schema objects; refusing to seed: "
+            + ", ".join(unexpected_objects)
+        )
 
     mismatches = _schema_mismatches(connection)
     if mismatches:
         details = "; ".join(mismatches)
         raise SeedSchemaError(
             "The target already contains tables that do not match the current LabTrack model schema "
-            f"({details}). No schema changes or seed writes were made. Use a fresh database or apply "
-            "an explicit migration first."
+            f"({details}). No schema changes or seed writes were made. Run the read-only migration "
+            "preflight, explicitly adopt a verified pre-Alembic baseline if applicable, and upgrade "
+            "through Alembic."
+        )
+
+    if "alembic_version" not in object_names:
+        raise SeedSchemaError(
+            "The target has an unversioned schema. Run the read-only migration preflight and use an "
+            "explicit baseline stamp only after it passes; the seeder will not stamp existing data."
+        )
+    revisions = connection.execute(text("SELECT version_num FROM alembic_version")).scalars().all()
+    if revisions != [HEAD_REVISION]:
+        raise SeedSchemaError(
+            f"The target must be upgraded to Alembic revision {HEAD_REVISION} before seeding."
         )
     return False
+
+
+def _initialize_empty_schema(engine: Engine) -> None:
+    with engine.connect() as connection:
+        objects = connection.exec_driver_sql(
+            "SELECT name FROM sqlite_master "
+            "WHERE type IN ('table', 'view', 'trigger') AND name NOT LIKE 'sqlite_%'"
+        ).all()
+    if objects:
+        return
+
+    with engine.connect() as connection:
+        upgrade_database(connection)
 
 
 def _enum_value(value: Any) -> Any:
@@ -518,6 +572,7 @@ def seed_database(engine: Engine, demo_password: str) -> dict[str, dict[str, int
     if not password_bytes or len(password_bytes) > 72:
         raise SeedError("The configured demo password must be 1 to 72 UTF-8 bytes.")
 
+    _initialize_empty_schema(engine)
     with engine.begin() as connection:
         _assert_schema_compatible(connection)
         with Session(bind=connection, join_transaction_mode="create_savepoint") as session:

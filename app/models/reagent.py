@@ -1,14 +1,16 @@
 from __future__ import annotations
 from datetime import datetime, date, timezone
 from typing import TYPE_CHECKING
-from sqlalchemy import String, Date, Float, ForeignKey
+from sqlalchemy import String, Date, Float, ForeignKey, Text, CheckConstraint, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, UTCDateTime
 from app.models.enums import ReagentUnit
+from app.models.normalization import normalize_inventory_text
 
 if TYPE_CHECKING:
     from app.models.laboratory import Laboratory
+    from app.models.inventory_audit import InventoryAudit
 
 
 class Reagent(Base):
@@ -26,7 +28,15 @@ class Reagent(Base):
         index=True,
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
+    name_key: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+    )
     batch_number: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    batch_number_key: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+    )
     quantity: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     unit: Mapped[str] = mapped_column(
         String(20),
@@ -41,11 +51,57 @@ class Reagent(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+    archived_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(),
+        nullable=True,
+        index=True,
+    )
+    archived_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey(
+            "users.id",
+            ondelete="RESTRICT",
+            name="fk_reagents_archived_by_id_users",
+        ),
+        nullable=True,
+        index=True,
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "laboratory_id",
+            "name_key",
+            "batch_number_key",
+            name="uq_reagents_lab_name_batch_keys",
+        ),
+        CheckConstraint("length(trim(name_key)) > 0", name="ck_reagents_name_key_nonblank"),
+        CheckConstraint(
+            "length(trim(batch_number_key)) > 0",
+            name="ck_reagents_batch_number_key_nonblank",
+        ),
+        CheckConstraint(
+            "quantity >= 0 AND quantity <= 1.7976931348623157e308",
+            name="ck_reagents_quantity_nonnegative",
+        ),
+        CheckConstraint(
+            "min_threshold >= 0 AND min_threshold <= 1.7976931348623157e308",
+            name="ck_reagents_min_threshold_nonnegative",
+        ),
+        CheckConstraint(
+            "(archived_at IS NULL AND archived_by_id IS NULL) OR "
+            "(archived_at IS NOT NULL AND archived_by_id IS NOT NULL)",
+            name="ck_reagents_archive_actor",
+        ),
+    )
 
     # Relationships
     laboratory: Mapped[Laboratory] = relationship(
         "Laboratory",
         back_populates="reagents",
+    )
+    inventory_audits: Mapped[list[InventoryAudit]] = relationship(
+        "InventoryAudit",
+        back_populates="reagent",
+        passive_deletes="all",
     )
 
     @property
@@ -70,4 +126,11 @@ class Reagent(Base):
             f"<Reagent(id={self.id}, name='{self.name}', batch='{self.batch_number}', "
             f"qty={self.quantity} {self.unit}, expires={self.expiration_date})>"
         )
+
+
+@event.listens_for(Reagent, "before_insert")
+@event.listens_for(Reagent, "before_update")
+def _synchronize_reagent_keys(_mapper, _connection, reagent: Reagent) -> None:
+    reagent.name_key = normalize_inventory_text(reagent.name)
+    reagent.batch_number_key = normalize_inventory_text(reagent.batch_number)
 

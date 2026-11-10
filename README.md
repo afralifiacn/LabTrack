@@ -27,13 +27,13 @@ The initial prototype represents six laboratory units at the Faculty of Pharmacy
 
 ## Project Status
 
-Sprints 1 and 2 are complete. Sprint 3 — Core Inventory — is in progress: its read-only equipment catalog slice is complete, while the reagent catalog, alerts, and inventory CRUD remain planned.
+Sprints 1 and 2 are complete. Sprint 3 — Core Inventory — has completed the read-only equipment and reagent catalogs plus Sprint 3C-1 database/migration foundation. Equipment and reagent management and UI integration remain planned.
 
 ## Implementation Roadmap
 
 - **Sprint 1: Project Foundation, Database Models & Cleanup, and Database Seeder** — complete (subdivisions 1A-1C).
 - **Sprint 2: Authentication & Authorization** — complete (internal subdivisions 2A-2D).
-- **Sprint 3: Core Inventory** — read-only equipment catalog complete (3A); reagent catalog and stock/expiration alerts, followed by equipment/reagent CRUD, are planned.
+- **Sprint 3: Core Inventory** — read-only catalogs complete (3A-3B); database/migration foundation complete (3C-1); equipment/reagent management and UI integration planned (3C-2 through 3C-4).
 - **Sprint 4: Reservations** — planned.
 - **Sprint 5: Incident Management**, including repair/replacement proposals and approval workflows — planned.
 - **Sprint 6: Role Dashboards, Verification & Demo Polish** — scope defined in the technical plan.
@@ -51,10 +51,16 @@ Sprints 1 and 2 are complete. Sprint 3 — Core Inventory — is in progress: it
 The demo seeder requires an explicit SQLite URL and the `LABTRACK_DEMO_PASSWORD` environment variable. Set the password in the process environment; do not pass it as a command-line argument or commit it. Reagent expiry examples use a fixed dataset reference date so reruns remain deterministic. For example, from the project root:
 
 ```sh
-python seed_data.py --database-url 'sqlite:///./labtrack-demo.db'
+./.venv/bin/python seed_data.py --database-url 'sqlite:///./labtrack-demo.db'
 ```
 
-The seeder refuses the protected `labtrack.db` filename, creates tables only for an empty database, and never resets or overwrites existing records. Generated SQLite files are ignored by Git.
+The seeder refuses the protected `labtrack.db` filename, initializes a truly empty target through Alembic, and never resets or overwrites existing records. To initialize explicitly before running the application, apply the schema first:
+
+```sh
+./.venv/bin/python -m alembic -x database_url=sqlite:///./labtrack-demo.db upgrade head
+```
+
+Existing pre-Alembic databases require the read-only migration preflight and an explicit baseline stamp before upgrading. The seeder never stamps or upgrades an existing unversioned database. See [the migration guide](docs/INVENTORY_MIGRATIONS.md) before adopting one. Generated SQLite files are ignored by Git.
 
 To run the application against the same seeded demo database, configure `DATABASE_URL` in the process environment:
 

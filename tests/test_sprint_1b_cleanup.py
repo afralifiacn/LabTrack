@@ -330,6 +330,7 @@ class Sprint1BCleanupTests(unittest.TestCase):
             "equipment_incidents",
             "incident_logs",
             "repair_proposals",
+            "inventory_audits",
         }
         self.assertEqual(set(Base.metadata.tables), expected_tables)
         for table in Base.metadata.tables.values():

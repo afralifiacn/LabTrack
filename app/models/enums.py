@@ -34,6 +34,13 @@ class ReagentUnit(str, Enum):
     BOTTLE = "bottle"
 
 
+class InventoryAuditAction(str, Enum):
+    """Inventory lifecycle actions retained in the audit history."""
+    CREATE = "CREATE"
+    UPDATE = "UPDATE"
+    ARCHIVE = "ARCHIVE"
+
+
 class ReservationStatus(str, Enum):
     """Lifecycle states of an equipment reservation."""
     PENDING = "PENDING"

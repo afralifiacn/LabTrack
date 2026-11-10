@@ -59,7 +59,7 @@ flowchart TD
 | **View / Rendering** | **Jinja2** | Integrated server-side templating. Renders secure HTML with layout inheritance, macros, and dynamic components. |
 | **Styling Framework** | **Tailwind CSS** | Modern utility-first CSS via CDN. Provides a responsive UI layout across mobile, tablet, and desktop screens without an npm build pipeline. |
 | **Client Interactivity** | **Alpine.js** | Lightweight JavaScript micro-framework (~15kB) loaded via CDN. Drives interactive elements (modals, dropdowns, tab toggles, form helpers) directly within HTML markup. |
-| **Database & ORM** | **SQLite 3 + SQLAlchemy 2.0** | Zero-configuration file database (`labtrack.db`). SQLAlchemy provides type-annotated declarative models, relational integrity, and atomic transaction handling via `BEGIN IMMEDIATE`. |
+| **Database & ORM** | **SQLite 3 + SQLAlchemy 2.0 + Alembic** | Zero-configuration file database (`labtrack.db`). SQLAlchemy provides type-annotated declarative models and relational integrity; Alembic is the sole schema migration mechanism. |
 | **Session & Security** | **Signed Cookies (`itsdangerous`) + Passlib (`bcrypt`) + CSRF** | Signed, HTTP-only session cookies storing only `user_id` and CSRF state. Passwords, password hashes, roles, and sensitive user data must never be stored in cookies. Session secret key must be loaded securely from environment variables (`SECRET_KEY`), never hardcoded in source code. State-changing forms protected against Cross-Site Request Forgery (CSRF). |
 
 ### 2.2 Security & Session Architecture
@@ -70,6 +70,16 @@ flowchart TD
 - **Environment-Based Secret Management**: The application secret key (`SECRET_KEY`) is read from environment variables or a local `.env` file via `pydantic-settings`. The application enforces a startup check to prevent booting with missing or default dummy secrets in non-development modes.
 - **CSRF Protection**: The current `/login`, `/demo-login`, and `/logout` POST handlers validate the submitted CSRF token directly against the session. CSRF validation is not global FastAPI middleware. Every future state-changing route (POST, PUT, or DELETE) must also validate the session CSRF token before processing the request.
 - **Administrative Demo Reset Protection**: The reset endpoint (`POST /admin/reset-demo-data`) is strictly restricted to the `ADMIN` role and requires explicit confirmation (via a dedicated confirmation modal with a deliberate confirmation prompt). It may reset only disposable demonstration or test data, never real operational records; ordinary operational records must be retained, archived, or deactivated rather than hard-deleted.
+
+### 2.3 Database Migration and Legacy Adoption
+- Alembic is the sole schema-version authority. Application startup does not run migrations; deployment and local setup apply them explicitly.
+- Revision `0001_pre_alembic_baseline` uses the frozen `migrations/legacy_schema.py` schema snapshot for the exact pre-Sprint-3C database. It must not import or derive from the current `Base.metadata`.
+- Revision `0002_sprint3c_inventory` contains only Sprint 3C archival columns, normalized keys and constraints, and the inventory audit table/triggers. SQLite batch operations are enabled in Alembic.
+- Fresh databases are initialized with `alembic upgrade head`. The seeder may invoke this only when its explicit target has no user schema objects; it does not migrate or stamp existing databases.
+- Existing pre-Alembic databases first run `scripts/preflight_inventory_migration.py` using a read-only SQLite connection. The report checks baseline schema compatibility, foreign-key integrity, required values, enum values, finite nonnegative quantities/thresholds, valid dates, and normalized identifier collisions. It does not repair or stamp the database.
+- Only after a successful preflight and an externally retained backup may an operator explicitly stamp revision `0001_pre_alembic_baseline`, then run `alembic upgrade head`. Existing databases are never automatically stamped, and must never be stamped directly to `head`.
+- Migration upgrade/downgrade tests use in-memory SQLite. Downgrade refuses to discard inventory audit or archive history. Production downgrades that would discard Sprint 3C data are not supported.
+- See `docs/INVENTORY_MIGRATIONS.md` for the operational sequence and command examples.
 
 ---
 
@@ -82,12 +92,14 @@ LabTrack/
 │   │   ├── config.py             # Global configurations, secret keys, session parameters
 │   │   ├── database.py           # SQLAlchemy engine, sessionmaker, Base class
 │   │   ├── authorization.py      # Current-user and permission dependencies
-│   │   └── security.py           # Password hashing, verification, session helpers
+│   │   ├── security.py           # Password hashing, verification, session helpers
+│   │   └── migrations.py         # Explicit Alembic command integration
 │   ├── models/                   # Declarative SQLAlchemy ORM models
 │   │   ├── laboratory.py         # Laboratory and UserLaboratory junction
 │   │   ├── user.py               # User accounts and roles
-│   │   ├── equipment.py          # Equipment asset records
-│   │   ├── reagent.py            # Reagent batches and thresholds
+│   │   ├── equipment.py          # Equipment asset records and archive state
+│   │   ├── reagent.py            # Reagent batches, thresholds, and archive state
+│   │   ├── inventory_audit.py    # Immutable inventory audit records
 │   │   ├── reservation.py        # Equipment reservations and audit fields
 │   │   └── incident.py           # Incidents, logs, and repair proposals
 │   ├── schemas/                  # Pydantic schemas for input validation
@@ -116,6 +128,9 @@ LabTrack/
 │   │   ├── reservations/         # Booking form, Laboran queue, user booking history
 │   │   └── incidents/            # Report form, Laboran assessment, Admin proposal view
 │   └── static/                   # Static media, icons, and custom styling overrides
+├── migrations/                   # Frozen baseline and forward Alembic revisions
+├── scripts/                      # Read-only migration preflight utility
+├── alembic.ini                   # Explicit database URL required for CLI migrations
 ├── docs/                         # Specifications and documentation
 │   ├── PRD.md                    # Product Requirements Document
 │   └── TECHNICAL_PLAN.md         # This technical plan
@@ -128,7 +143,7 @@ LabTrack/
 
 ## 4. Database Entities & Relationships Design
 
-The database schema enforces data integrity, explicit audit trails, role-based laboratory assignments, and strict separation between damage assessment and financial liability.
+The database schema enforces data integrity, explicit audit trails, role-based laboratory assignments, and strict separation between damage assessment and financial liability. It contains ten domain tables, including the immutable inventory audit table.
 
 ```mermaid
 erDiagram
@@ -149,6 +164,9 @@ erDiagram
 
     EQUIPMENT_INCIDENTS ||--o{ INCIDENT_LOGS : "logs"
     EQUIPMENT_INCIDENTS ||--o{ REPAIR_PROPOSALS : "generates"
+    USERS ||--o{ INVENTORY_AUDITS : "acts"
+    EQUIPMENT ||--o{ INVENTORY_AUDITS : "has history"
+    REAGENTS ||--o{ INVENTORY_AUDITS : "has history"
     USERS ||--o{ REPAIR_PROPOSALS : "proposes (Laboran)"
     USERS ||--o{ REPAIR_PROPOSALS : "decides (Admin)"
 ```
@@ -185,7 +203,8 @@ Flexible Many-to-Many junction enabling Laboratory Assistants to be assigned to 
 Individual physical instrument records. Each physical machine is tracked as a distinct asset.
 - `id` (INTEGER, PK).
 - `laboratory_id` (INTEGER, FK -> `laboratories.id`, NOT NULL).
-- `asset_code` (TEXT, UNIQUE, NOT NULL): Unique asset tag (e.g., `EQ-KFM-001`, `EQ-FAR-003`).
+- `asset_code` (TEXT, UNIQUE, NOT NULL): Display asset tag (e.g., `EQ-KFM-001`, `EQ-FAR-003`).
+- `asset_code_key` (TEXT, UNIQUE, NOT NULL): NFKC-normalized, trimmed, uppercase key enforcing case-insensitive uniqueness.
 - `name` (TEXT, NOT NULL): Instrument name (e.g., *"UV-Vis Spectrophotometer"*).
 - `brand_model` (TEXT): Manufacturer and model (e.g., *"Shimadzu UV-1800"*).
 - `storage_location` (TEXT, NOT NULL): Room/bench location (e.g., *"Meja Analisis 2"*).
@@ -193,19 +212,24 @@ Individual physical instrument records. Each physical machine is tracked as a di
 - `operational_status` (TEXT, NOT NULL): Operational availability: `AVAILABLE`, `NEEDS_INSPECTION`, `OUT_OF_SERVICE`, `UNDER_MAINTENANCE`.
 - `is_manually_restricted` (BOOLEAN, DEFAULT FALSE): Set to `TRUE` if a Laboran manually restricts the asset.
 - `created_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+- `archived_at` (DATETIME, NULLABLE) and `archived_by_id` (FK -> `users.id`, NULLABLE): Paired archival metadata; both are null or both are set.
 
 #### 5. `reagents`
 Chemical substances and laboratory consumables.
 - `id` (INTEGER, PK).
 - `laboratory_id` (INTEGER, FK -> `laboratories.id`, NOT NULL).
 - `name` (TEXT, NOT NULL): Chemical name (e.g., *"Metanol Grade HPLC"*).
+- `name_key` (TEXT, NOT NULL): NFKC-normalized, trimmed, case-folded uniqueness key.
 - `batch_number` (TEXT, NOT NULL): Lot/batch identification.
+- `batch_number_key` (TEXT, NOT NULL): NFKC-normalized, trimmed, case-folded uniqueness key.
+- *Constraints*: Unique `(laboratory_id, name_key, batch_number_key)`; `quantity` and `min_threshold` are finite and nonnegative.
 - `quantity` (REAL, NOT NULL): Remaining stock balance.
 - `unit` (TEXT, NOT NULL): Measurement unit (`mL`, `L`, `g`, `kg`, `bottle`).
 - `min_threshold` (REAL, NOT NULL): Threshold quantity triggering low-stock alerts.
 - `storage_location` (TEXT, NOT NULL): Storage environment (e.g., *"Lemari Asam 1"*, *"Chiller 4°C"*).
 - `expiration_date` (DATE, NOT NULL): Chemical expiration date.
 - `created_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+- `archived_at` (DATETIME, NULLABLE) and `archived_by_id` (FK -> `users.id`, NULLABLE): Paired archival metadata; both are null or both are set.
 
 #### 6. `reservations`
 Equipment timeslot booking records.
@@ -272,6 +296,16 @@ Proposals for equipment repair, servicing, or replacement and their administrati
   - `decided_by_id` (INTEGER, FK -> `users.id`, NULLABLE): Administrator account.
   - `decided_at` (DATETIME, NULLABLE).
 - `created_at` (DATETIME, DEFAULT CURRENT_TIMESTAMP).
+
+#### 10. `inventory_audits`
+Immutable audit events for inventory lifecycle changes.
+- `id` (INTEGER, PK).
+- `equipment_id` and `reagent_id` (nullable FKs with `RESTRICT`): Exactly one identifies the audited inventory record.
+- `actor_id` (FK -> `users.id`, `RESTRICT`, NOT NULL): Authenticated database user who performed the operation.
+- `action` (TEXT, NOT NULL): `CREATE`, `UPDATE`, or `ARCHIVE`.
+- `occurred_at` (DATETIME, NOT NULL): UTC event time.
+- `before_values` / `after_values` (TEXT, nullable): Deterministic JSON snapshots made from explicit server-side field allowlists; no credentials or session data.
+- SQLite triggers reject audit-row updates and deletes. Audit events share the inventory mutation transaction.
 
 ---
 
@@ -452,7 +486,11 @@ The development is divided into six sequential major sprints. Sprint 1's A-C ite
     - Apply `VIEW_CATALOG` and the existing reagent/laboratory scope helpers to list data, filter options, and detail routes. Admin, Student, and Researcher have faculty-wide catalog visibility; Laboran visibility follows current laboratory assignments.
     - Cover authentication, role scope, query validation, search/filter behavior, alert boundaries, distinct batches, ordering, and empty states in `tests/test_reagent_catalog.py`.
     - Keep this slice read-only; borrowing, checkout, consumption tracking, and inventory mutation are not included.
-  - **Planned Sprint 3 work:** equipment and reagent creation, editing, deletion, or archival remain future inventory-management work.
+  - **Inventory management:** create/edit/archive operations are being delivered in Sprint 3C; hard deletion of operational inventory is prohibited.
+  - **Sprint 3C-1: Database & Migration Foundation (complete).** Add Alembic baseline/adoption workflow, archival and normalized-key schema, inventory audit records, read-only preflight, and migration/model tests.
+  - **Sprint 3C-2: Equipment Management (planned).** Add scoped equipment create/edit/archive operations and reservation/incident protections.
+  - **Sprint 3C-3: Reagent Management (planned).** Add scoped reagent-batch create/edit/archive operations and validation.
+  - **Sprint 3C-4: UI Integration & Regression Verification (planned).** Add catalog management UI and cross-role regression coverage.
 - **Sprint 4: Reservations**
   - Implement booking submission interface (start/end datetime picker, purpose, duration validation $\ge 30$ mins).
   - Build Laboran reservation review queue.
