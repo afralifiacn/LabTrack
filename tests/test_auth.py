@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, PlainTextResponse
+from sqlalchemy import event, select
 
 from app.core.config import Settings
 from app.core.database import Base, create_database_engine
@@ -95,7 +96,7 @@ class ASGIClient:
 
 class AuthenticationTests(unittest.TestCase):
     def setUp(self) -> None:
-        settings = Settings(
+        self.settings = Settings(
             _env_file=None,
             SECRET_KEY=VALID_SECRET_KEY,
             DATABASE_URL="sqlite:///:memory:",
@@ -103,9 +104,9 @@ class AuthenticationTests(unittest.TestCase):
             HOST="127.0.0.1",
             LOCAL_HTTP_DEVELOPMENT=True,
         )
-        self.engine = create_database_engine(settings.DATABASE_URL)
+        self.engine = create_database_engine(self.settings.DATABASE_URL)
         Base.metadata.create_all(self.engine)
-        self.app = create_app(settings, self.engine)
+        self.app = create_app(self.settings, self.engine)
         with self.app.state.session_factory() as session:
             self.user = User(
                 name="Auth Test User",
@@ -117,6 +118,24 @@ class AuthenticationTests(unittest.TestCase):
             session.commit()
             self.user_id = self.user.id
             self.user_hash = self.user.password_hash
+            demo_users = (
+                ("admin@ui.ac.id", UserRole.ADMIN),
+                ("laboran@ui.ac.id", UserRole.LAB_ASSISTANT),
+                ("student@ui.ac.id", UserRole.STUDENT),
+                ("researcher@ui.ac.id", UserRole.RESEARCHER),
+            )
+            self.demo_user_ids = {}
+            for email, role in demo_users:
+                demo_user = User(
+                    name=f"Demo {role.value}",
+                    email=email,
+                    password_hash=hash_password(TEST_PASSWORD),
+                    role=role,
+                )
+                session.add(demo_user)
+                session.flush()
+                self.demo_user_ids[email] = demo_user.id
+            session.commit()
 
         async def inspect_session(request: Request):
             return JSONResponse(dict(request.session))
@@ -157,6 +176,184 @@ class AuthenticationTests(unittest.TestCase):
             "/login",
             {"csrf_token": token, **fields},
         )
+
+    def post_demo_login(self, token: str | None = None, **fields):
+        form = dict(fields)
+        if token is not None:
+            form["csrf_token"] = token
+        return self.fetch("POST", "/demo-login", form)
+
+    def enable_demo_login(self, *, environment: str = "development") -> None:
+        self.settings.DEMO_LOGIN_ENABLED = True
+        self.settings.ENVIRONMENT = environment
+
+    def test_demo_login_defaults_to_disabled_and_controls_are_hidden(self) -> None:
+        self.assertFalse(Settings.model_fields["DEMO_LOGIN_ENABLED"].default)
+        response = self.fetch("GET", "/login")
+        self.assertNotIn(b"Demo Login", response[2])
+        self.assertNotIn(b'name="account_key"', response[2])
+
+    def test_demo_login_controls_require_flag_and_permitted_environment(self) -> None:
+        self.settings.DEMO_LOGIN_ENABLED = True
+        self.settings.ENVIRONMENT = "production"
+        production_page = self.fetch("GET", "/login")[2]
+        self.assertNotIn(b'name="account_key"', production_page)
+
+        self.enable_demo_login(environment="  DeVeLoPmEnT ")
+        enabled_page = self.fetch("GET", "/login")[2]
+        for label, key in (
+            (b"Admin", b"admin"),
+            (b"Laboran", b"laboran"),
+            (b"Student", b"student"),
+            (b"Researcher", b"researcher"),
+        ):
+            with self.subTest(account=key):
+                self.assertIn(label, enabled_page)
+                self.assertIn(b'name="account_key" value="' + key + b'"', enabled_page)
+        self.assertEqual(enabled_page.count(b'action="/demo-login"'), 4)
+        self.assertEqual(enabled_page.count(b'name="csrf_token"'), 5)
+
+    def test_demo_login_gate_rejects_disabled_and_unpermitted_environments_before_queries(self) -> None:
+        cases = (
+            (False, "development"),
+            (True, "production"),
+            (False, "production"),
+            (True, "staging"),
+            (True, ""),
+        )
+        for enabled, environment in cases:
+            with self.subTest(enabled=enabled, environment=environment):
+                self.settings.DEMO_LOGIN_ENABLED = enabled
+                self.settings.ENVIRONMENT = environment
+                token = self.get_csrf_token()
+                statements = []
+
+                def record_statement(_conn, _cursor, statement, _parameters, _context, _many):
+                    statements.append(statement)
+
+                event.listen(self.engine, "before_cursor_execute", record_statement)
+                try:
+                    response = self.post_demo_login(token, account_key="admin")
+                finally:
+                    event.remove(self.engine, "before_cursor_execute", record_statement)
+
+                self.assertEqual(response[0], 404)
+                self.assertEqual(statements, [])
+
+    def test_demo_login_accepts_development_and_demo_environments(self) -> None:
+        for environment in ("development", "demo"):
+            with self.subTest(environment=environment):
+                self.enable_demo_login(environment=environment)
+                response = self.post_demo_login(
+                    self.get_csrf_token(),
+                    account_key="student",
+                )
+                self.assertEqual(response[0], 303)
+
+    def test_each_allowlisted_demo_account_authenticates_with_rotated_clean_session(self) -> None:
+        self.enable_demo_login()
+        accounts = (
+            ("admin", "admin@ui.ac.id"),
+            ("laboran", "laboran@ui.ac.id"),
+            ("student", "student@ui.ac.id"),
+            ("researcher", "researcher@ui.ac.id"),
+        )
+        for account_key, email in accounts:
+            with self.subTest(account_key=account_key):
+                self.fetch("GET", "/_test/seed-session")
+                old_token = self.get_csrf_token()
+                response = self.post_demo_login(
+                    old_token,
+                    account_key=account_key,
+                    next="/equipment?view=mine",
+                )
+                state = self.session_state()
+
+                self.assertEqual(response[0], 303)
+                self.assertEqual(response[1][b"location"], b"/equipment?view=mine")
+                self.assertEqual(set(state), {AUTH_USER_SESSION_KEY, "csrf_token"})
+                self.assertEqual(state[AUTH_USER_SESSION_KEY], self.demo_user_ids[email])
+                self.assertNotEqual(state["csrf_token"], old_token)
+
+    def test_demo_login_rejects_unknown_key_missing_account_and_role_mismatch(self) -> None:
+        self.enable_demo_login()
+        token = self.get_csrf_token()
+        unknown = self.post_demo_login(token, account_key="superuser")
+        self.assertEqual(unknown[0], 401)
+
+        with self.app.state.session_factory() as session:
+            missing_user = session.scalar(
+                select(User).where(User.email == "admin@ui.ac.id")
+            )
+            session.delete(missing_user)
+            session.commit()
+        missing = self.post_demo_login(token, account_key="admin")
+        self.assertEqual(missing[0], 401)
+
+        with self.app.state.session_factory() as session:
+            laboran = session.scalar(
+                select(User).where(User.email == "laboran@ui.ac.id")
+            )
+            laboran.role = UserRole.STUDENT.value
+            session.commit()
+        mismatch = self.post_demo_login(token, account_key="laboran")
+        self.assertEqual(mismatch[0], 401)
+
+    def test_demo_login_ignores_client_identity_fields(self) -> None:
+        self.enable_demo_login()
+        response = self.post_demo_login(
+            self.get_csrf_token(),
+            account_key="student",
+            email="admin@ui.ac.id",
+            role="ADMIN",
+            user_id=str(self.demo_user_ids["admin@ui.ac.id"]),
+        )
+        state = self.session_state()
+
+        self.assertEqual(response[0], 303)
+        self.assertEqual(
+            state[AUTH_USER_SESSION_KEY], self.demo_user_ids["student@ui.ac.id"]
+        )
+
+    def test_demo_login_sanitizes_unsafe_next_path(self) -> None:
+        self.enable_demo_login()
+        response = self.post_demo_login(
+            self.get_csrf_token(),
+            account_key="student",
+            next="https://example.test/",
+        )
+
+        self.assertEqual(response[0], 303)
+        self.assertEqual(response[1][b"location"], DEFAULT_NEXT_PATH.encode())
+
+    def test_demo_login_rejects_missing_malformed_and_invalid_csrf_tokens(self) -> None:
+        self.enable_demo_login()
+        self.get_csrf_token()
+        missing = self.post_demo_login(account_key="admin")
+        malformed = self.post_demo_login("not-a-token", account_key="admin")
+        invalid = self.post_demo_login("A" * 43, account_key="admin")
+
+        self.assertEqual(missing[0], 403)
+        self.assertEqual(malformed[0], 403)
+        self.assertEqual(invalid[0], 403)
+
+    def test_demo_login_performs_no_database_writes(self) -> None:
+        self.enable_demo_login()
+        token = self.get_csrf_token()
+        statements = []
+
+        def record_statement(_conn, _cursor, statement, _parameters, _context, _many):
+            statements.append(statement.lstrip().split(maxsplit=1)[0].upper())
+
+        event.listen(self.engine, "before_cursor_execute", record_statement)
+        try:
+            response = self.post_demo_login(token, account_key="researcher")
+        finally:
+            event.remove(self.engine, "before_cursor_execute", record_statement)
+
+        self.assertEqual(response[0], 303)
+        self.assertTrue(statements)
+        self.assertTrue(all(statement == "SELECT" for statement in statements))
 
     def test_login_form_establishes_csrf_token(self) -> None:
         response = self.fetch("GET", "/login")

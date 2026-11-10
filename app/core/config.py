@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     FACULTY_NAME: str = "Faculty of Pharmacy, Universitas Indonesia"
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
+    DEMO_LOGIN_ENABLED: bool = False
 
     SECRET_KEY: str | None = None
     LOCAL_HTTP_DEVELOPMENT: bool = False
@@ -33,6 +34,14 @@ class Settings(BaseSettings):
     # Server binding
     HOST: str = "127.0.0.1"
     PORT: int = 8000
+
+    @property
+    def demo_login_permitted(self) -> bool:
+        normalized_environment = self.ENVIRONMENT.strip().casefold()
+        return self.DEMO_LOGIN_ENABLED and normalized_environment in {
+            "development",
+            "demo",
+        }
 
     model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / ".env"),

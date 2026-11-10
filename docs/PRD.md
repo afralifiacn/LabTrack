@@ -57,10 +57,11 @@ Potential operational problems include:
 | **Researcher** | Access laboratory resources; submit equipment reservation requests; report equipment incidents. |
 
 ### 4.1 Demo Authentication
-To facilitate smooth academic grading and demonstration without compromising role-based authorization:
-- A dedicated **Demo Login** interface is available on the login screen.
-- Four separate seeded accounts (`admin@ui.ac.id`, `laboran@ui.ac.id`, `student@ui.ac.id`, `researcher@ui.ac.id`) provide authentic 1-click login into each role.
-- Demo login authenticates through normal session handling and does not bypass application authorization rules.
+To facilitate academic grading and demonstration without compromising role-based authorization:
+- The four seeded accounts are Admin (`admin@ui.ac.id`), Laboran (`laboran@ui.ac.id`), Student (`student@ui.ac.id`), and Researcher (`researcher@ui.ac.id`).
+- Demo login is disabled by default and requires the explicit `DEMO_LOGIN_ENABLED=true` setting.
+- Demo login is permitted only when `ENVIRONMENT` is `development` or `demo` (case-insensitive, surrounding whitespace ignored). Production and all other environments reject it regardless of the flag.
+- Each one-click control selects a fixed server-side allowlisted account; demo login verifies its expected role and authenticates through the normal CSRF-protected session mechanism. It does not create or modify users or bypass role-based authorization.
 
 ---
 

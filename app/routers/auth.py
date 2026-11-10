@@ -13,7 +13,7 @@ from app.core.security import (
     verify_password,
     validate_csrf_token,
 )
-from app.models import User
+from app.models import User, UserRole
 
 
 router = APIRouter(tags=["Authentication"])
@@ -22,6 +22,12 @@ AUTH_USER_SESSION_KEY = "user_id"
 INVALID_CREDENTIALS_MESSAGE = "Invalid email or password."
 _DUMMY_PASSWORD_HASH = "$2b$12$ZleCkFEgUqefKYVLXSfTTeW8wxqwuwv.QeyeEsWw2rMMc.gKnFIcS"
 _INVALID_PERCENT_ESCAPE = re.compile(r"%(?![0-9A-Fa-f]{2})")
+DEMO_ACCOUNT_ALLOWLIST = {
+    "admin": ("admin@ui.ac.id", UserRole.ADMIN.value),
+    "laboran": ("laboran@ui.ac.id", UserRole.LAB_ASSISTANT.value),
+    "student": ("student@ui.ac.id", UserRole.STUDENT.value),
+    "researcher": ("researcher@ui.ac.id", UserRole.RESEARCHER.value),
+}
 
 
 def safe_next_path(value: object) -> str:
@@ -82,6 +88,7 @@ def _login_response(
             "csrf_token": csrf_token,
             "next_path": next_path,
             "error": error,
+            "demo_login_enabled": settings.demo_login_permitted,
         },
         status_code=status_code,
     )
@@ -127,6 +134,39 @@ async def login(
             status_code=401,
         )
 
+    request.session.clear()
+    request.session[AUTH_USER_SESSION_KEY] = user.id
+    generate_csrf_token(request.session)
+    return RedirectResponse(next_path, status_code=303)
+
+
+@router.post("/demo-login")
+async def demo_login(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    if not request.app.state.settings.demo_login_permitted:
+        raise HTTPException(status_code=404, detail="Demo login is unavailable.")
+
+    form = await request.form()
+    if not validate_csrf_token(request.session, form.get("csrf_token")):
+        raise HTTPException(status_code=403, detail="Invalid CSRF token.")
+
+    account_key = form.get("account_key")
+    account = (
+        DEMO_ACCOUNT_ALLOWLIST.get(account_key)
+        if isinstance(account_key, str)
+        else None
+    )
+    if account is None:
+        raise HTTPException(status_code=401, detail="Demo account is unavailable.")
+
+    email, expected_role = account
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None or user.role != expected_role:
+        raise HTTPException(status_code=401, detail="Demo account is unavailable.")
+
+    next_path = safe_next_path(form.get("next"))
     request.session.clear()
     request.session[AUTH_USER_SESSION_KEY] = user.id
     generate_csrf_token(request.session)
