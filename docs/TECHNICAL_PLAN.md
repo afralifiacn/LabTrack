@@ -60,15 +60,16 @@ flowchart TD
 | **Styling Framework** | **Tailwind CSS** | Modern utility-first CSS via CDN. Provides a responsive UI layout across mobile, tablet, and desktop screens without an npm build pipeline. |
 | **Client Interactivity** | **Alpine.js** | Lightweight JavaScript micro-framework (~15kB) loaded via CDN. Drives interactive elements (modals, dropdowns, tab toggles, form helpers) directly within HTML markup. |
 | **Database & ORM** | **SQLite 3 + SQLAlchemy 2.0** | Zero-configuration file database (`labtrack.db`). SQLAlchemy provides type-annotated declarative models, relational integrity, and atomic transaction handling via `BEGIN IMMEDIATE`. |
-| **Session & Security** | **Signed Cookies (`itsdangerous`) + Passlib (`bcrypt`) + CSRF** | Signed, HTTP-only session cookies storing only minimal identity references (e.g., `user_id`, session timestamp). Passwords, password hashes, and sensitive user data must never be stored in cookies. Session secret key must be loaded securely from environment variables (`SECRET_KEY`), never hardcoded in source code. State-changing forms protected against Cross-Site Request Forgery (CSRF). |
+| **Session & Security** | **Signed Cookies (`itsdangerous`) + Passlib (`bcrypt`) + CSRF** | Signed, HTTP-only session cookies storing only `user_id` and CSRF state. Passwords, password hashes, roles, and sensitive user data must never be stored in cookies. Session secret key must be loaded securely from environment variables (`SECRET_KEY`), never hardcoded in source code. State-changing forms protected against Cross-Site Request Forgery (CSRF). |
 
 ### 2.2 Security & Session Architecture
-- **Session Cookie Safeguards**: Session cookies are signed with HMAC-SHA256 and configured with `HttpOnly=True`, `SameSite="Lax"`, and `Secure=True` in production. The current cookie payload contains only the minimal identity reference (`user_id`) and `csrf_token`; roles, passwords, password hashes, and other profile information are excluded.
+- **Session Cookie Safeguards**: Session cookies are signed with HMAC-SHA256 and configured with `HttpOnly=True`, `SameSite="Lax"`, and `Secure=True` in production. The current cookie payload contains only `user_id` and `csrf_token`; the current role is loaded from the database on each request. Roles, passwords, password hashes, and other profile information are not trusted or stored in the cookie.
+- **Authorization Dependencies and Scope**: `get_current_user` validates the session user ID and loads the database user and role for each request. Central permission dependencies return `401` for missing or invalid identities and `403` for authenticated users without the requested permission. Resource queries apply database-backed laboratory and owner filters to both collections and individual records. Admin scope is faculty-wide; Laboran scope is limited to current `UserLaboratory` assignments; Students and Researchers receive cross-laboratory catalog visibility and owner-only reservation and incident visibility. Reservations derive laboratory scope through equipment; incidents require their laboratory to match the equipment laboratory; incident logs and repair proposals inherit their parent incident scope. Out-of-scope individual records return `404` where appropriate.
 - **Demo Login**: Demo login is disabled by default and requires `DEMO_LOGIN_ENABLED=true`. It is allowed only in the explicitly permitted `development` or `demo` environment (after trimming and case normalization); `production` and every other environment reject it regardless of the flag. The login page offers Admin (`admin@ui.ac.id`, `ADMIN`), Laboran (`laboran@ui.ac.id`, `LAB_ASSISTANT`), Student (`student@ui.ac.id`, `STUDENT`), and Researcher (`researcher@ui.ac.id`, `RESEARCHER`) controls backed by a fixed server-side account-key allowlist. The handler validates CSRF, confirms the allowlisted account and expected role, then uses the normal session clearing and CSRF rotation flow. It never trusts client-supplied identity data and does not write to the database.
 - **Stateless Logout Limitation**: Clearing the browser's session cookie does not revoke a copied authenticated cookie. A copy can remain usable until the eight-hour cookie lifetime expires; stronger revocation should be considered before protected routes are introduced.
 - **Environment-Based Secret Management**: The application secret key (`SECRET_KEY`) is read from environment variables or a local `.env` file via `pydantic-settings`. The application enforces a startup check to prevent booting with missing or default dummy secrets in non-development modes.
-- **CSRF Protection**: All state-changing HTML form submissions (POST, PUT, DELETE) require a cryptographically valid CSRF token. The token is generated per session, embedded in forms as a hidden input field (`<input type="hidden" name="csrf_token" value="...">`), and verified by FastAPI middleware before dispatching to route handlers.
-- **Administrative Demo Reset Protection**: The database re-seeding endpoint (`POST /admin/reset-demo-data`) is strictly restricted to the `ADMIN` role and requires explicit confirmation (via a dedicated confirmation modal with a deliberate confirmation prompt) before execution to eliminate accidental triggers.
+- **CSRF Protection**: The current `/login`, `/demo-login`, and `/logout` POST handlers validate the submitted CSRF token directly against the session. CSRF validation is not global FastAPI middleware. Every future state-changing route (POST, PUT, or DELETE) must also validate the session CSRF token before processing the request.
+- **Administrative Demo Reset Protection**: The reset endpoint (`POST /admin/reset-demo-data`) is strictly restricted to the `ADMIN` role and requires explicit confirmation (via a dedicated confirmation modal with a deliberate confirmation prompt). It may reset only disposable demonstration or test data, never real operational records; ordinary operational records must be retained, archived, or deactivated rather than hard-deleted.
 
 ---
 
@@ -80,6 +81,7 @@ LabTrack/
 │   ├── core/
 │   │   ├── config.py             # Global configurations, secret keys, session parameters
 │   │   ├── database.py           # SQLAlchemy engine, sessionmaker, Base class
+│   │   ├── authorization.py      # Current-user and permission dependencies
 │   │   └── security.py           # Password hashing, verification, session helpers
 │   ├── models/                   # Declarative SQLAlchemy ORM models
 │   │   ├── laboratory.py         # Laboratory and UserLaboratory junction
@@ -93,6 +95,7 @@ LabTrack/
 │   │   ├── incident.py           # Incident report and assessment schemas
 │   │   └── inventory.py          # Equipment and reagent form schemas
 │   ├── services/                 # Core domain logic
+│   │   ├── authorization.py      # Laboratory, ownership, and nested-record scopes
 │   │   ├── reservation_service.py # Transactional conflict checking and auto-rejection
 │   │   └── incident_service.py   # Severity assessment, equipment restriction, and proposal tracking
 │   ├── routers/                  # FastAPI routing endpoints
@@ -408,7 +411,7 @@ stateDiagram-v2
 7. **Incident Management & Tracking**: Blame-free reporting, precautionary critical auto-restriction, Laboran manual overrides, and audit timeline logs.
 8. **Repair/Replacement Approvals**: Separation of responsibility from funding, draft proposal submission, and simulated administrator approval/rejection.
 9. **Role-Tailored Dashboards**: Summary metrics tailored to Admin, Laboran, and Student/Researcher needs.
-10. **Demo Reset Utility**: Administrative endpoint/interface (`POST /admin/reset-demo-data`) strictly restricted to the `ADMIN` role. Requires explicit user confirmation (via a confirmation modal with a deliberate confirmation prompt) before execution to eliminate accidental triggers during presentations. Re-executes the database seeder inside an atomic transaction.
+10. **Demo Reset Utility**: Administrative endpoint/interface (`POST /admin/reset-demo-data`) strictly restricted to the `ADMIN` role and disposable demonstration or test data. Requires explicit user confirmation (via a confirmation modal with a deliberate confirmation prompt) before execution to eliminate accidental triggers during presentations. It must never reset real operational records. Re-executes the database seeder inside an atomic transaction.
 
 ### 6.2 Excluded from MVP (Deferred Future Scope)
 - Real University of Indonesia Single Sign-On (SSO / LDAP integration).
@@ -475,7 +478,7 @@ gantt
   - Implement repair completion action: restoring equipment operational status to `AVAILABLE` and closing the incident.
 - **Sprint 6: Role Dashboards, Verification & Demo Polish**
   - Implement role-specific dashboards (Admin global metrics, Laboran lab operational status, Student active bookings).
-  - Implement `/admin/reset-demo-data` endpoint strictly restricted to the `ADMIN` role with an explicit confirmation modal to allow safe database resets during presentations.
+  - Implement `/admin/reset-demo-data` endpoint strictly restricted to the `ADMIN` role, disposable demonstration or test data, and an explicit confirmation modal; it must never target real operational records.
   - Execute end-to-end testing across all edge cases.
 
 ---
@@ -521,10 +524,10 @@ gantt
 
 | Test ID | Test Scenario | Action | Expected Behavior |
 | :--- | :--- | :--- | :--- |
-| **TC-SEC-01** | Session Cookie Inspection | Inspect signed session cookie in browser DevTools | Cookie contains only minimal identity (`user_id`, `role`, timestamp). Zero plaintext passwords, hashes, or sensitive fields. |
+| **TC-SEC-01** | Session Cookie Inspection | Inspect signed session cookie in browser DevTools | Cookie contains only `user_id` and CSRF state; role is resolved from the database. Zero plaintext passwords, hashes, role claims, or sensitive fields. |
 | **TC-SEC-02** | CSRF Token Validation | Submit state-changing POST request without valid CSRF token | Request rejected with `403 Forbidden` / CSRF validation error. |
 | **TC-ADM-01** | Unauthorized Demo Reset | Student or Laboran sends POST to `/admin/reset-demo-data` | Access denied with `403 Forbidden`. |
-| **TC-ADM-02** | Admin Demo Reset with Confirmation | Admin triggers reset and confirms prompt | Database is wiped and cleanly re-seeded with initial FFUI sample records. |
+| **TC-ADM-02** | Admin Demo Reset with Confirmation | Admin triggers reset and confirms prompt against disposable demonstration or test data | Disposable data is reset and cleanly re-seeded with initial FFUI sample records; real operational records are never targeted. |
 
 ---
 

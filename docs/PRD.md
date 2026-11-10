@@ -49,12 +49,21 @@ Potential operational problems include:
 
 ## 4. Target Users and Access Control
 
-| User Role | Main Responsibilities & Permissions |
-|---|---|
-| **University Administrator** | Manage laboratories and users; view faculty-wide dashboards; review and record final decisions on repair and replacement funding proposals; trigger confirmed demo data resets. |
-| **Laboratory Assistant (*Laboran*)** | Manage inventory for assigned laboratory unit(s); review, approve, or reject reservation requests; conduct technical assessments on damaged equipment; manually restrict/unrestrict equipment; draft repair/replacement proposals. |
-| **Student** | View equipment and reagent availability across all laboratories; submit equipment reservation requests; report damaged or malfunctioning equipment without automatic blame. |
-| **Researcher** | Access laboratory resources; submit equipment reservation requests; report equipment incidents. |
+| Capability | University Administrator | Laboratory Assistant (*Laboran*) | Student | Researcher |
+|---|---|---|---|---|
+| View equipment and reagent catalog | All laboratories | Assigned laboratories only | All laboratories | All laboratories |
+| Manage equipment and reagent inventory | All laboratories | Assigned laboratories only | No | No |
+| Create reservations | Yes | Yes | Yes | Yes |
+| View reservations | All | Assigned laboratories | Own only | Own only |
+| Review, approve, or reject reservations | No | Assigned laboratories only | No | No |
+| Report incidents | Yes | Yes | Yes | Yes |
+| View incidents | All | Assigned laboratories | Own reports only | Own reports only |
+| Assess incidents and create repair proposals | No | Assigned laboratories only | No | No |
+| Approve or reject repair/funding proposals | All laboratories | No | No | No |
+| Manage users and laboratory assignments | Yes | No | No | No |
+| Trigger demo reset | Yes | No | No | No |
+
+Authorization is enforced server-side. Laboran assignments and roles are read from database records; no session or form claim grants authority. Users may cancel their own pending reservations but cannot edit submitted reservation details; they may submit a replacement request. Ordinary operational records must not be hard-deleted; use archival or deactivation where appropriate. The Admin-only, explicitly confirmed demo reset is an exception limited to disposable demonstration or test data and must never target real operational records. Admin does not review reservations or perform technical incident assessments.
 
 ### 4.1 Demo Authentication
 To facilitate academic grading and demonstration without compromising role-based authorization:
@@ -146,7 +155,7 @@ Each laboratory maintains its own inventory of equipment assets, reagent batches
   - **Administrator**: University-wide inventory summary, pending funding proposals, critical incidents across all 6 laboratories.
   - **Laboratory Assistant**: Assigned laboratory metrics, pending reservation queue, active equipment alerts, reagents near expiry or low in stock.
   - **Student / Researcher**: Upcoming approved reservations, pending booking statuses, reported incident resolution updates.
-- **Administrative Demo Reset Utility**: Administrators can trigger a complete database reset to initial seed data via `POST /admin/reset-demo-data`. The action requires explicit confirmation via a confirmation modal to prevent accidental data erasure.
+- **Administrative Demo Reset Utility**: Administrators can reset only disposable demonstration or test data to its initial seed state via `POST /admin/reset-demo-data`. The action requires explicit confirmation via a confirmation modal to prevent accidental data erasure. It is not intended for real operational records; ordinary operational records must be retained, archived, or deactivated rather than hard-deleted.
 
 ---
 
@@ -159,8 +168,8 @@ The user interface must be clean, structured, and accessible to students, labora
 The application must strictly prevent conflicting approved reservations, invalid inventory states, and race conditions. Reservation approvals must utilize SQLite `BEGIN IMMEDIATE` transaction locking with in-transaction conflict queries.
 
 ### NFR-03: Security & Access Control
-- Access to routes, forms, and actions is enforced by role-based middleware.
-- Signed session cookies must use `HttpOnly=True` and `SameSite="Lax"`, storing only minimal identity references (`user_id`, `role`, timestamp). Passwords, password hashes, and sensitive personal data must never be stored in cookies.
+- Access to routes, forms, and actions is enforced server-side through reusable permission dependencies and laboratory/resource-scope checks.
+- Signed session cookies must use `HttpOnly=True` and `SameSite="Lax"`, storing only `user_id` and CSRF state. The current role is resolved from the database for each request; role claims in cookies are not trusted. Passwords, password hashes, and sensitive personal data must never be stored in cookies.
 - Application secret keys must be loaded securely from environment variables (`SECRET_KEY`), never hardcoded in source code.
 - All state-changing HTML form submissions (POST/PUT/DELETE) must incorporate CSRF token protection.
 
@@ -201,7 +210,7 @@ The application manages nine primary data entities:
 - Blame-free incident reporting with precautionary critical lockout and Laboran manual restriction overrides.
 - Incident assessment separating technical responsibility from funding decisions.
 - Simulated repair and replacement proposal tracking with Administrator approval workflows.
-- Role-tailored dashboards and an Admin-only confirmed demo reset utility.
+- Role-tailored dashboards and an Admin-only, explicitly confirmed reset utility for disposable demonstration or test data only.
 
 ### Excluded from the MVP:
 - Real University of Indonesia Single Sign-On (SSO / LDAP integration).
@@ -219,7 +228,7 @@ The application manages nine primary data entities:
 The MVP will be considered fully functional when:
 
 1. Users can authenticate via standard login or the 1-click Demo Login panel for all 4 roles.
-2. Administrators can view and manage all six laboratories and execute confirmed demo resets.
+2. Administrators can view and manage all six laboratories and execute confirmed resets of disposable demonstration or test data only.
 3. Authorized users can perform equipment and reagent inventory operations, observing stock and expiry warning badges.
 4. Students and researchers can submit equipment reservation requests meeting the 30-minute minimum and future-time constraints.
 5. Ineligible equipment (`OUT_OF_SERVICE`, `UNDER_MAINTENANCE`, or `is_manually_restricted == TRUE`) cannot be reserved or approved.
