@@ -437,8 +437,8 @@ gantt
     Database Seeder & Demo Accounts        :s1b, after s1a, 1d
     Session Auth & Layout Shell            :s1c, after s1b, 1d
     section Sprint 2
-    Equipment Catalog (Asset Codes)        :s2a, 2026-11-14, 2d
-    Reagent Inventory & Warning Badges     :s2b, after s2a, 1d
+    Role-Based Authorization Infrastructure :s2d, 2026-11-14, 1d
+    Read-Only Equipment Catalog             :s2e, after s2d, 2d
     section Sprint 3
     Reservation Submission Form            :s3a, 2026-11-17, 1d
     Transactional Approval Engine          :s3b, after s3a, 2d
@@ -460,10 +460,17 @@ gantt
   - Implement SQLAlchemy models for all 9 entities.
   - Create `seed_data.py` populating the 6 FFUI labs, 4 role-based demo accounts, representative pharmacy equipment (e.g., UV-Vis Spectrophotometer, Dissolution Tester, HPLC), and sample reagent batches.
   - Build the Login view featuring the **Demo Login** section with 1-click authentication for all 4 roles.
-- **Sprint 2: Laboratory Catalog & Reagent Monitoring**
-  - Implement Equipment listing, multi-lab filter, and detail views.
-  - Implement Reagent catalog displaying batch numbers, quantities, and threshold warning badges.
-  - Equip Laboran and Admin roles with CRUD capabilities for laboratory inventory.
+- **Sprint 2D: Role-Based Authorization Infrastructure (completed)**
+  - Resolve authenticated users and roles from database-backed session identities.
+  - Centralize permission dependencies and reusable database-backed laboratory, owner, and nested-resource scopes.
+- **Sprint 2E: Read-Only Equipment Catalog**
+  - Implement an equipment listing and individual detail view for authenticated catalog users.
+  - Support search by equipment name or asset code, plus laboratory, operational-status, and physical-condition filters using the model's defined enum values.
+  - Apply the `VIEW_CATALOG` permission and existing equipment-scope helpers to collection and detail routes. Admin, Student, and Researcher have faculty-wide catalog visibility; Laboran visibility follows current laboratory assignments.
+  - Keep this slice strictly read-only; do not add equipment or reagent mutation, reservation, incident, or repair workflows.
+- **Deferred Inventory-Management Work (overall MVP requirements retained)**
+  - Equipment and reagent creation, editing, deletion, or archival remain part of later inventory-management implementation.
+  - The reagent catalog, stock/expiration alerts, and related inventory workflows remain planned product scope but are not part of Sprint 2E.
 - **Sprint 3: Reservation Engine & Option A Conflict Handling**
   - Implement booking submission interface (start/end datetime picker, purpose, duration validation $\ge 30$ mins).
   - Build Laboran reservation review queue.

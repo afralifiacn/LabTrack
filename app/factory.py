@@ -15,6 +15,7 @@ from app.core.config import (
 from app.core.database import create_session_factory
 from app.routers import auth
 from app.routers import dashboard
+from app.routers import equipment
 
 
 def create_app(settings: Settings, database_engine: Engine) -> FastAPI:
@@ -76,4 +77,5 @@ def create_app(settings: Settings, database_engine: Engine) -> FastAPI:
 
     app.include_router(dashboard.router)
     app.include_router(auth.router)
+    app.include_router(equipment.router)
     return app
