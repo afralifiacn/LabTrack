@@ -11,6 +11,13 @@
     <h1 class="mt-1 text-2xl font-bold text-slate-900">{{ reagent.name }}</h1>
   </div>
 
+  {% if reagent.archived_at %}
+  <div class="mt-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+    <p class="font-semibold">Archived reagent batch</p>
+    <p class="mt-1">This reagent batch was archived on {{ reagent.archived_at.strftime('%Y-%m-%d') }}. Archived reagent batches cannot be edited.</p>
+  </div>
+  {% endif %}
+
   <dl class="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
     <div>
       <dt class="text-xs font-semibold uppercase text-slate-500">Laboratory</dt>

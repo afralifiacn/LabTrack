@@ -12,6 +12,13 @@
     {% if equipment.brand_model %}<p class="mt-2 text-sm text-slate-600">{{ equipment.brand_model }}</p>{% endif %}
   </div>
 
+  {% if equipment.archived_at %}
+  <div class="mt-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+    <p class="font-semibold">Archived equipment</p>
+    <p class="mt-1">This equipment was archived on {{ equipment.archived_at.strftime('%Y-%m-%d') }}. Archived equipment cannot be edited or booked.</p>
+  </div>
+  {% endif %}
+
   <dl class="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
     <div>
       <dt class="text-xs font-semibold uppercase text-slate-500">Laboratory</dt>

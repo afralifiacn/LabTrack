@@ -108,6 +108,11 @@ async def get_current_user(
     return user
 
 
+def has_user_permission(user: User, permission: Permission) -> bool:
+    """Return whether an already resolved user has one centrally defined permission."""
+    return permission in ROLE_PERMISSIONS[get_user_role(user)]
+
+
 def require_user_permission(user: User, permission: Permission) -> User:
     """Require one centrally defined permission for an already resolved user."""
     role = get_user_role(user)

@@ -62,6 +62,16 @@
         {% endfor %}
       </select>
     </div>
+    {% if can_view_archived %}
+    <div>
+      <label for="archive_status" class="block text-sm font-medium text-slate-700">Archive status</label>
+      <select id="archive_status" name="archive_status" class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+        {% for value, label in archive_statuses %}
+        <option value="{{ value }}" {% if selected_archive_status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
     <div class="flex items-end gap-3">
       <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">Apply filters</button>
       {% if has_filters %}
@@ -88,6 +98,7 @@
           <tr class="align-top hover:bg-slate-50">
             <td class="min-w-52 px-4 py-3">
               <a href="/reagents/{{ item.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">{{ item.name }}</a>
+              {% if item.archived_at %}<span class="ml-2 inline-flex rounded border border-slate-400 bg-slate-100 px-2 py-0.5 align-middle text-xs font-medium text-slate-700">Archived</span>{% endif %}
               <p class="mt-1 font-mono text-xs text-slate-500">Batch {{ item.batch_number }}</p>
             </td>
             <td class="min-w-52 px-4 py-3 text-slate-700">{{ item.laboratory.name }}</td>

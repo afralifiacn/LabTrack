@@ -1,6 +1,6 @@
 import asyncio
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from http.cookies import SimpleCookie
 from urllib.parse import urlencode, urlsplit
 
@@ -212,6 +212,34 @@ class ReagentCatalogTests(unittest.TestCase):
                 ) in reagent_data
             }
             session.add_all(self.reagents.values())
+            archived_at = datetime(2026, 10, 6, 8, 15, tzinfo=timezone.utc)
+            self.archived_reagents = {
+                "archived_a": Reagent(
+                    laboratory_id=self.laboratories["a"].id,
+                    name="Archived Buffer",
+                    batch_number="LOT-A-ARCH",
+                    quantity=1,
+                    unit=ReagentUnit.ML.value,
+                    min_threshold=5,
+                    storage_location="Archive Cabinet A",
+                    expiration_date=self.today - timedelta(days=2),
+                    archived_at=archived_at,
+                    archived_by_id=self.users["admin"].id,
+                ),
+                "archived_b": Reagent(
+                    laboratory_id=self.laboratories["b"].id,
+                    name="Archived Standard",
+                    batch_number="LOT-B-ARCH",
+                    quantity=20,
+                    unit=ReagentUnit.G.value,
+                    min_threshold=5,
+                    storage_location="Archive Cabinet B",
+                    expiration_date=self.today + timedelta(days=60),
+                    archived_at=archived_at,
+                    archived_by_id=self.users["admin"].id,
+                ),
+            }
+            session.add_all(self.archived_reagents.values())
             session.commit()
             self.user_ids = {key: user.id for key, user in self.users.items()}
             self.laboratory_ids = {
@@ -219,6 +247,9 @@ class ReagentCatalogTests(unittest.TestCase):
             }
             self.reagent_ids = {
                 key: reagent.id for key, reagent in self.reagents.items()
+            }
+            self.archived_reagent_ids = {
+                key: reagent.id for key, reagent in self.archived_reagents.items()
             }
 
     def fetch(self, method: str, path: str, form: dict | None = None):
@@ -532,6 +563,138 @@ class ReagentCatalogTests(unittest.TestCase):
         self.assertIn(f'value="{self.laboratory_ids["a"]}" selected'.encode(), body)
         self.assertIn(b'value="kg" selected', body)
         self.assertIn(b'href="/reagents"', body)
+
+    def test_archive_filter_defaults_to_active_and_management_can_select_all(self) -> None:
+        status, _, default_body = self.request_as("admin", "/reagents")
+        self.assertEqual(status, 200)
+        self.assertIn(b"LOT-A-TODAY", default_body)
+        self.assertNotIn(b"LOT-A-ARCH", default_body)
+        self.assertNotIn(b"LOT-B-ARCH", default_body)
+        self.assertIn(b'name="archive_status"', default_body)
+        self.assertIn(b'value="active" selected', default_body)
+
+        status, _, archived_body = self.request_as(
+            "admin", "/reagents?archive_status=archived"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"LOT-A-ARCH", archived_body)
+        self.assertIn(b"LOT-B-ARCH", archived_body)
+        self.assertNotIn(b"LOT-A-TODAY", archived_body)
+        self.assertIn(b'value="archived" selected', archived_body)
+        self.assertIn(b">Archived</span>", archived_body)
+        self.assertIn(b'href="/reagents"', archived_body)
+
+        status, _, all_body = self.request_as("admin", "/reagents?archive_status=all")
+        self.assertEqual(status, 200)
+        self.assertIn(b"LOT-A-ARCH", all_body)
+        self.assertIn(b"LOT-B-ARCH", all_body)
+        self.assertIn(b"LOT-A-TODAY", all_body)
+        self.assertIn(b'value="all" selected', all_body)
+
+        status, _, active_body = self.request_as(
+            "admin", "/reagents?archive_status=active"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"LOT-A-TODAY", active_body)
+        self.assertNotIn(b"LOT-A-ARCH", active_body)
+        self.assertNotIn(b"LOT-B-ARCH", active_body)
+
+    def test_laboran_archive_filter_stays_within_assigned_laboratories(self) -> None:
+        status, _, default_body = self.request_as("laboran", "/reagents")
+        self.assertEqual(status, 200)
+        self.assertIn(b"LOT-A-TODAY", default_body)
+        self.assertNotIn(b"LOT-A-ARCH", default_body)
+
+        status, _, archived_body = self.request_as(
+            "laboran", "/reagents?archive_status=archived"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"LOT-A-ARCH", archived_body)
+        self.assertNotIn(b"LOT-B-ARCH", archived_body)
+        self.assertNotIn(b"LOT-A-TODAY", archived_body)
+        self.assertNotIn(b"Laboratory B", archived_body)
+
+        status, _, all_body = self.request_as("laboran", "/reagents?archive_status=all")
+        self.assertEqual(status, 200)
+        self.assertIn(b"LOT-A-ARCH", all_body)
+        self.assertIn(b"LOT-A-TODAY", all_body)
+        self.assertNotIn(b"LOT-B-ARCH", all_body)
+        self.assertNotIn(b"LOT-B-01", all_body)
+
+    def test_students_and_researchers_cannot_expose_archived_reagents(self) -> None:
+        for user_key in ("student", "researcher"):
+            for query in ("", "?archive_status=archived", "?archive_status=all"):
+                with self.subTest(user=user_key, query=query):
+                    status, _, body = self.request_as(user_key, f"/reagents{query}")
+                    self.assertEqual(status, 200)
+                    self.assertIn(b"LOT-A-TODAY", body)
+                    self.assertNotIn(b"LOT-A-ARCH", body)
+                    self.assertNotIn(b"LOT-B-ARCH", body)
+                    self.assertNotIn(b'name="archive_status"', body)
+
+    def test_archived_reagent_detail_is_hidden_from_students_and_researchers(self) -> None:
+        for user_key in ("student", "researcher"):
+            with self.subTest(user=user_key):
+                self.client = ASGIClient(self.app)
+                self.set_identity(self.user_ids[user_key])
+                archived_status, _, archived_body = self.fetch(
+                    "GET", f"/reagents/{self.archived_reagent_ids['archived_a']}"
+                )
+                missing_status, _, missing_body = self.fetch("GET", "/reagents/999999")
+                self.assertEqual(archived_status, 404)
+                self.assertEqual(missing_status, 404)
+                self.assertEqual(archived_body, missing_body)
+
+    def test_archived_reagent_badge_banner_and_alerts_are_preserved(self) -> None:
+        status, _, list_body = self.request_as(
+            "admin", "/reagents?archive_status=archived"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"LOT-A-ARCH", list_body)
+        self.assertIn(b">Archived</span>", list_body)
+        self.assertIn(b"Low stock</span>", list_body)
+        self.assertIn(b"Expired</span>", list_body)
+
+        status, _, detail_body = self.request_as(
+            "admin", f"/reagents/{self.archived_reagent_ids['archived_a']}"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"Archived reagent batch", detail_body)
+        self.assertIn(b"2026-10-06", detail_body)
+        self.assertIn(b"cannot be edited", detail_body)
+        self.assertIn(b"Low stock", detail_body)
+        self.assertIn(b"Expired", detail_body)
+        self.assertIn(b"1.0 mL", detail_body)
+        self.assertIn(b"Minimum stock threshold", detail_body)
+        self.assertNotIn(b">Edit<", detail_body)
+        self.assertNotIn(b">Archive<", detail_body)
+
+    def test_archive_status_composes_with_search_alerts_and_sorting(self) -> None:
+        query = urlencode(
+            {
+                "archive_status": "archived",
+                "stock_status": "low",
+                "expiry_status": "expired",
+                "search": "archived",
+            }
+        )
+        status, _, body = self.request_as("admin", f"/reagents?{query}")
+        self.assertEqual(status, 200)
+        self.assertIn(b"LOT-A-ARCH", body)
+        self.assertNotIn(b"LOT-B-ARCH", body)
+        self.assertNotIn(b"LOT-A-YESTERDAY", body)
+        self.assertIn(b"Low stock</span>", body)
+        self.assertIn(b"Expired</span>", body)
+
+        status, _, name_body = self.request_as(
+            "admin", "/reagents?archive_status=archived&sort=name"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b'value="name" selected', name_body)
+        self.assertLess(
+            name_body.index(b"LOT-A-ARCH"),
+            name_body.index(b"LOT-B-ARCH"),
+        )
 
 
 if __name__ == "__main__":

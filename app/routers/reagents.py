@@ -6,7 +6,11 @@ from fastapi.responses import HTMLResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.authorization import Permission, require_permission
+from app.core.authorization import (
+    Permission,
+    has_user_permission,
+    require_permission,
+)
 from app.core.database import get_db
 from app.models import Laboratory, Reagent, ReagentUnit, User
 from app.services.authorization import (
@@ -32,6 +36,12 @@ class ReagentSort(str, Enum):
     NAME = "name"
 
 
+class ArchiveStatus(str, Enum):
+    ACTIVE = "active"
+    ARCHIVED = "archived"
+    ALL = "all"
+
+
 router = APIRouter(prefix="/reagents", tags=["Reagents"])
 
 
@@ -44,13 +54,26 @@ async def reagent_catalog(
     stock_status: StockStatus | None = None,
     expiry_status: ExpiryStatus | None = None,
     sort: ReagentSort = ReagentSort.EXPIRY,
+    archive_status: ArchiveStatus = ArchiveStatus.ACTIVE,
     current_user: User = Depends(require_permission(Permission.VIEW_CATALOG)),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
+    can_view_archived = has_user_permission(
+        current_user,
+        Permission.MANAGE_INVENTORY,
+    )
+    if not can_view_archived:
+        archive_status = ArchiveStatus.ACTIVE
+
     statement = scope_reagent_query(
         select(Reagent).options(selectinload(Reagent.laboratory)),
         current_user,
     )
+
+    if archive_status is ArchiveStatus.ACTIVE:
+        statement = statement.where(Reagent.archived_at.is_(None))
+    elif archive_status is ArchiveStatus.ARCHIVED:
+        statement = statement.where(Reagent.archived_at.is_not(None))
 
     search_term = search.strip() if search else ""
     if search_term:
@@ -141,6 +164,13 @@ async def reagent_catalog(
             "selected_stock_status": stock_status.value if stock_status else "",
             "selected_expiry_status": expiry_status.value if expiry_status else "",
             "selected_sort": sort.value,
+            "can_view_archived": can_view_archived,
+            "archive_statuses": (
+                (ArchiveStatus.ACTIVE.value, "Active"),
+                (ArchiveStatus.ARCHIVED.value, "Archived"),
+                (ArchiveStatus.ALL.value, "All records"),
+            ),
+            "selected_archive_status": archive_status.value,
             "has_filters": bool(
                 search_term
                 or laboratory_id is not None
@@ -148,6 +178,10 @@ async def reagent_catalog(
                 or stock_status is not None
                 or expiry_status is not None
                 or sort is not ReagentSort.EXPIRY
+                or (
+                    can_view_archived
+                    and archive_status is not ArchiveStatus.ACTIVE
+                )
             ),
         },
     )

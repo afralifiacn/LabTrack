@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from datetime import datetime, timezone
 from http.cookies import SimpleCookie
 from urllib.parse import urlencode, urlsplit
 
@@ -204,6 +205,32 @@ class EquipmentCatalogTests(unittest.TestCase):
                 for key, name, asset_code, laboratory_key, condition, status in equipment_data
             }
             session.add_all(self.equipment.values())
+            archived_at = datetime(2026, 10, 5, 9, 30, tzinfo=timezone.utc)
+            self.archived_equipment = {
+                "archived_a": Equipment(
+                    laboratory_id=self.laboratories["a"].id,
+                    asset_code="EQ-A-ARCH",
+                    name="Archived Microscope",
+                    brand_model="Model ARCH-A",
+                    storage_location="Archive Room A",
+                    condition=EquipmentCondition.FAIR.value,
+                    operational_status=OperationalStatus.OUT_OF_SERVICE.value,
+                    archived_at=archived_at,
+                    archived_by_id=self.users["admin"].id,
+                ),
+                "archived_b": Equipment(
+                    laboratory_id=self.laboratories["b"].id,
+                    asset_code="EQ-B-ARCH",
+                    name="Archived Balance",
+                    brand_model="Model ARCH-B",
+                    storage_location="Archive Room B",
+                    condition=EquipmentCondition.GOOD.value,
+                    operational_status=OperationalStatus.AVAILABLE.value,
+                    archived_at=archived_at,
+                    archived_by_id=self.users["admin"].id,
+                ),
+            }
+            session.add_all(self.archived_equipment.values())
             session.commit()
             self.user_ids = {key: user.id for key, user in self.users.items()}
             self.laboratory_ids = {
@@ -211,6 +238,9 @@ class EquipmentCatalogTests(unittest.TestCase):
             }
             self.equipment_ids = {
                 key: equipment.id for key, equipment in self.equipment.items()
+            }
+            self.archived_equipment_ids = {
+                key: equipment.id for key, equipment in self.archived_equipment.items()
             }
 
     def fetch(self, method: str, path: str, form: dict | None = None):
@@ -410,6 +440,138 @@ class EquipmentCatalogTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"EQ-A-001", body)
         self.assertNotIn(b"EQ-B-001", body)
+
+    def test_archive_filter_defaults_to_active_and_management_can_select_all(self) -> None:
+        status, _, default_body = self.request_as("admin", "/equipment")
+        self.assertEqual(status, 200)
+        self.assertIn(b"EQ-A-001", default_body)
+        self.assertNotIn(b"EQ-A-ARCH", default_body)
+        self.assertNotIn(b"EQ-B-ARCH", default_body)
+        self.assertIn(b'name="archive_status"', default_body)
+        self.assertIn(b'value="active" selected', default_body)
+
+        status, _, archived_body = self.request_as(
+            "admin", "/equipment?archive_status=archived"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"EQ-A-ARCH", archived_body)
+        self.assertIn(b"EQ-B-ARCH", archived_body)
+        self.assertNotIn(b"EQ-A-001", archived_body)
+        self.assertIn(b'value="archived" selected', archived_body)
+        self.assertIn(b">Archived</span>", archived_body)
+        self.assertIn(b'href="/equipment"', archived_body)
+
+        status, _, all_body = self.request_as("admin", "/equipment?archive_status=all")
+        self.assertEqual(status, 200)
+        self.assertIn(b"EQ-A-ARCH", all_body)
+        self.assertIn(b"EQ-B-ARCH", all_body)
+        self.assertIn(b"EQ-A-001", all_body)
+        self.assertIn(b'value="all" selected', all_body)
+
+        status, _, active_body = self.request_as(
+            "admin", "/equipment?archive_status=active"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"EQ-A-001", active_body)
+        self.assertNotIn(b"EQ-A-ARCH", active_body)
+        self.assertNotIn(b"EQ-B-ARCH", active_body)
+
+    def test_laboran_archive_filter_stays_within_assigned_laboratories(self) -> None:
+        status, _, default_body = self.request_as("laboran", "/equipment")
+        self.assertEqual(status, 200)
+        self.assertIn(b"EQ-A-001", default_body)
+        self.assertNotIn(b"EQ-A-ARCH", default_body)
+
+        status, _, archived_body = self.request_as(
+            "laboran", "/equipment?archive_status=archived"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"EQ-A-ARCH", archived_body)
+        self.assertNotIn(b"EQ-B-ARCH", archived_body)
+        self.assertNotIn(b"EQ-A-001", archived_body)
+        self.assertNotIn(b"Laboratory B", archived_body)
+
+        status, _, all_body = self.request_as("laboran", "/equipment?archive_status=all")
+        self.assertEqual(status, 200)
+        self.assertIn(b"EQ-A-ARCH", all_body)
+        self.assertIn(b"EQ-A-001", all_body)
+        self.assertNotIn(b"EQ-B-ARCH", all_body)
+        self.assertNotIn(b"EQ-B-001", all_body)
+
+    def test_students_and_researchers_cannot_expose_archived_equipment(self) -> None:
+        for user_key in ("student", "researcher"):
+            for query in ("", "?archive_status=archived", "?archive_status=all"):
+                with self.subTest(user=user_key, query=query):
+                    status, _, body = self.request_as(
+                        user_key, f"/equipment{query}"
+                    )
+                    self.assertEqual(status, 200)
+                    self.assertIn(b"EQ-A-001", body)
+                    self.assertNotIn(b"EQ-A-ARCH", body)
+                    self.assertNotIn(b"EQ-B-ARCH", body)
+                    self.assertNotIn(b'name="archive_status"', body)
+
+    def test_archived_equipment_detail_is_hidden_from_students_and_researchers(self) -> None:
+        for user_key in ("student", "researcher"):
+            with self.subTest(user=user_key):
+                self.client = ASGIClient(self.app)
+                self.set_identity(self.user_ids[user_key])
+                archived_status, _, archived_body = self.fetch(
+                    "GET", f"/equipment/{self.archived_equipment_ids['archived_a']}"
+                )
+                missing_status, _, missing_body = self.fetch("GET", "/equipment/999999")
+                self.assertEqual(archived_status, 404)
+                self.assertEqual(missing_status, 404)
+                self.assertEqual(archived_body, missing_body)
+
+    def test_archived_equipment_badge_and_detail_banner(self) -> None:
+        status, _, list_body = self.request_as(
+            "admin", "/equipment?archive_status=archived"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"EQ-A-ARCH", list_body)
+        self.assertIn(b">Archived</span>", list_body)
+
+        status, _, detail_body = self.request_as(
+            "admin", f"/equipment/{self.archived_equipment_ids['archived_a']}"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"Archived equipment", detail_body)
+        self.assertIn(b"2026-10-05", detail_body)
+        self.assertIn(b"cannot be edited or booked", detail_body)
+        self.assertIn(b"Out Of Service", detail_body)
+        self.assertNotIn(b">Edit<", detail_body)
+        self.assertNotIn(b">Archive<", detail_body)
+
+    def test_archive_status_composes_with_existing_equipment_filters(self) -> None:
+        query = urlencode(
+            {
+                "archive_status": "archived",
+                "laboratory_id": self.laboratory_ids["a"],
+                "operational_status": OperationalStatus.OUT_OF_SERVICE.value,
+                "condition": EquipmentCondition.FAIR.value,
+                "search": "microscope",
+            }
+        )
+        status, _, body = self.request_as("admin", f"/equipment?{query}")
+        self.assertEqual(status, 200)
+        self.assertIn(b"EQ-A-ARCH", body)
+        self.assertNotIn(b"EQ-B-ARCH", body)
+        self.assertNotIn(b"EQ-A-001", body)
+        self.assertIn(b'value="archived" selected', body)
+
+        mismatch_query = urlencode(
+            {
+                "archive_status": "archived",
+                "condition": EquipmentCondition.DAMAGED.value,
+            }
+        )
+        status, _, mismatch_body = self.request_as(
+            "admin", f"/equipment?{mismatch_query}"
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"No equipment matches these filters", mismatch_body)
+        self.assertNotIn(b"EQ-A-ARCH", mismatch_body)
 
 
 if __name__ == "__main__":
