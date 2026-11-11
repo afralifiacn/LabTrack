@@ -5,7 +5,11 @@ from sqlalchemy import and_, exists, false, select, true
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import ColumnElement, Select
 
-from app.core.authorization import get_user_role
+from app.core.authorization import (
+    Permission,
+    get_user_role,
+    require_user_permission,
+)
 from app.models import (
     Equipment,
     EquipmentIncident,
@@ -140,11 +144,32 @@ def require_owner_access(
     raise HTTPException(status_code=status_code, detail=detail)
 
 
+def resolve_inventory_actor(db: Session, actor: User | None) -> User:
+    """Reload an inventory actor and require the management permission."""
+    if not isinstance(actor, User):
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    actor_id = actor.id
+    if isinstance(actor_id, bool) or not isinstance(actor_id, int) or actor_id <= 0:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    db_actor = db.get(User, actor_id, populate_existing=True)
+    if db_actor is None:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    require_user_permission(db_actor, Permission.MANAGE_INVENTORY)
+    return db_actor
+
+
 def scope_equipment_query(statement: Select, user: User) -> Select:
+    if get_user_role(user) in (UserRole.STUDENT, UserRole.RESEARCHER):
+        statement = statement.where(Equipment.archived_at.is_(None))
     return scope_laboratory_query(statement, user, Equipment.laboratory_id)
 
 
 def scope_reagent_query(statement: Select, user: User) -> Select:
+    if get_user_role(user) in (UserRole.STUDENT, UserRole.RESEARCHER):
+        statement = statement.where(Reagent.archived_at.is_(None))
     return scope_laboratory_query(statement, user, Reagent.laboratory_id)
 
 

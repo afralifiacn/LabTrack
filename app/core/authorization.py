@@ -108,14 +108,19 @@ async def get_current_user(
     return user
 
 
+def require_user_permission(user: User, permission: Permission) -> User:
+    """Require one centrally defined permission for an already resolved user."""
+    role = get_user_role(user)
+    if permission not in ROLE_PERMISSIONS[role]:
+        raise HTTPException(status_code=403, detail="Permission denied.")
+    return user
+
+
 def require_permission(permission: Permission) -> Callable[..., Any]:
     """Build a dependency that requires one centrally defined permission."""
     async def permission_dependency(
         current_user: User = Depends(get_current_user),
     ) -> User:
-        role = get_user_role(current_user)
-        if permission not in ROLE_PERMISSIONS[role]:
-            raise HTTPException(status_code=403, detail="Permission denied.")
-        return current_user
+        return require_user_permission(current_user, permission)
 
     return permission_dependency

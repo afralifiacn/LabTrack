@@ -488,9 +488,15 @@ The development is divided into six sequential major sprints. Sprint 1's A-C ite
     - Keep this slice read-only; borrowing, checkout, consumption tracking, and inventory mutation are not included.
   - **Inventory management:** create/edit/archive operations are being delivered in Sprint 3C; hard deletion of operational inventory is prohibited.
   - **Sprint 3C-1: Database & Migration Foundation (complete).** Add Alembic baseline/adoption workflow, archival and normalized-key schema, inventory audit records, read-only preflight, and migration/model tests.
-  - **Sprint 3C-2: Equipment Management (planned).** Add scoped equipment create/edit/archive operations and reservation/incident protections.
-  - **Sprint 3C-3: Reagent Management (planned).** Add scoped reagent-batch create/edit/archive operations and validation.
-  - **Sprint 3C-4: UI Integration & Regression Verification (planned).** Add catalog management UI and cross-role regression coverage.
+  - **Sprint 3C-2: Inventory Management Service Layer (complete).**
+    - Add scoped equipment and reagent-batch create/edit/archive services with shared authenticated actor resolution via a database reload.
+    - Enforce `MANAGE_INVENTORY` from the database-loaded role, laboratory scope, normalized identifiers, partial updates through a shared `UNSET` sentinel, and HTTP 401/403/404/409/422 mappings.
+    - Keep `laboratory_id` immutable on update and exclude `is_manually_restricted` from inventory create/update APIs.
+    - Block equipment archival only on pending reservations or approved reservations ending in the future; unresolved incidents do not block.
+    - Write immutable inventory audit rows in the same transaction as each mutation, with the service owning the commit/rollback boundary.
+    - Cover service behavior and all six audit-failure rollback cases in `tests/test_inventory_services.py`.
+    - This slice is service-layer only; routes, forms, templates, and frontend integration are not included.
+  - **Sprint 3C-3: UI Integration & Regression Verification (planned).** Add catalog management UI and cross-role regression coverage.
 - **Sprint 4: Reservations**
   - Implement booking submission interface (start/end datetime picker, purpose, duration validation $\ge 30$ mins).
   - Build Laboran reservation review queue.

@@ -3,7 +3,15 @@ import math
 from datetime import date, datetime, timezone
 from enum import Enum
 
-from app.models import Equipment, Reagent
+from sqlalchemy.orm import Session
+
+from app.models import (
+    Equipment,
+    InventoryAudit,
+    InventoryAuditAction,
+    Reagent,
+    User,
+)
 
 
 _SNAPSHOT_FIELDS = {
@@ -66,3 +74,44 @@ def serialize_inventory_snapshot(record: Equipment | Reagent) -> str:
         ensure_ascii=False,
         allow_nan=False,
     )
+
+
+def record_inventory_audit(
+    db: Session,
+    *,
+    actor: User,
+    record: Equipment | Reagent,
+    action: InventoryAuditAction,
+    before_values: str | None = None,
+    occurred_at: datetime | None = None,
+) -> InventoryAudit:
+    """Add an immutable inventory audit row without committing the session."""
+    if not isinstance(action, InventoryAuditAction):
+        action = InventoryAuditAction(action)
+
+    if occurred_at is None:
+        occurred_at = datetime.now(timezone.utc)
+    elif occurred_at.tzinfo is None or occurred_at.utcoffset() is None:
+        raise ValueError("Inventory audit timestamps must be timezone-aware.")
+
+    after_values = serialize_inventory_snapshot(record)
+    if isinstance(record, Equipment):
+        equipment_id = record.id
+        reagent_id = None
+    elif isinstance(record, Reagent):
+        equipment_id = None
+        reagent_id = record.id
+    else:
+        raise TypeError("Only Equipment and Reagent records can be audited.")
+
+    audit = InventoryAudit(
+        equipment_id=equipment_id,
+        reagent_id=reagent_id,
+        actor_id=actor.id,
+        action=action.value,
+        occurred_at=occurred_at,
+        before_values=before_values,
+        after_values=after_values,
+    )
+    db.add(audit)
+    return audit
