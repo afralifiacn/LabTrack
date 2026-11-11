@@ -671,6 +671,14 @@ class EquipmentManagementTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"was archived.", catalog_body)
 
+        repeat_status, _, _ = self.post_form(
+            f"/equipment/{equipment_id}/archive",
+            {"csrf_token": token, "confirm_archive": "yes"},
+        )
+        self.assertEqual(repeat_status, 409)
+        self.assertEqual(self.equipment_snapshot(equipment_id), archived)
+        self.assertEqual(len(self.audit_rows(equipment_id)), 1)
+
     def test_archive_requires_csrf_and_explicit_confirmation(self) -> None:
         equipment_id = self.equipment_ids["archive_ok"]
 
@@ -715,6 +723,62 @@ class EquipmentManagementTests(unittest.TestCase):
         )
         self.assertEqual(status, 409)
         self.assertEqual(self.audit_count(), 0)
+
+    def test_archive_blocks_approved_future_reservations(self) -> None:
+        now = datetime.now(timezone.utc)
+        with self.app.state.session_factory() as session:
+            equipment = Equipment(
+                laboratory_id=self.laboratory_ids["a"],
+                asset_code="EQ-A-APPROVED",
+                name="Approved Reservation Target",
+                brand_model="Model EQ-A-APPROVED",
+                storage_location="Bench A",
+                condition=EquipmentCondition.GOOD.value,
+                operational_status=OperationalStatus.AVAILABLE.value,
+            )
+            session.add(equipment)
+            session.flush()
+            session.add(
+                Reservation(
+                    equipment_id=equipment.id,
+                    user_id=self.user_ids["student"],
+                    start_time=now + timedelta(hours=1),
+                    end_time=now + timedelta(hours=2),
+                    purpose="Approved archive blocker",
+                    status=ReservationStatus.APPROVED.value,
+                )
+            )
+            session.commit()
+            equipment_id = equipment.id
+
+        before_audits = self.audit_count()
+        token = self.csrf_token("admin", f"/equipment/{equipment_id}")
+        status, _, _ = self.post_form(
+            f"/equipment/{equipment_id}/archive",
+            {"csrf_token": token, "confirm_archive": "yes"},
+        )
+        self.assertEqual(status, 409)
+        self.assertIsNone(self.equipment_snapshot(equipment_id)["archived_at"])
+        self.assertEqual(self.audit_count(), before_audits)
+
+    def test_archive_by_laboran_within_assigned_scope_succeeds(self) -> None:
+        equipment_id = self.equipment_ids["active_a"]
+        token = self.csrf_token("laboran", f"/equipment/{equipment_id}")
+        status, headers, _ = self.post_form(
+            f"/equipment/{equipment_id}/archive",
+            {"csrf_token": token, "confirm_archive": "yes"},
+        )
+        self.assertEqual(status, 303)
+        self.assertEqual(headers[b"location"].decode("ascii"), "/equipment")
+
+        archived = self.equipment_snapshot(equipment_id)
+        self.assertIsNotNone(archived["archived_at"])
+        self.assertEqual(archived["archived_by_id"], self.user_ids["laboran"])
+
+        audits = self.audit_rows(equipment_id)
+        self.assertEqual(len(audits), 1)
+        self.assertEqual(audits[0]["action"], "ARCHIVE")
+        self.assertEqual(audits[0]["actor_id"], self.user_ids["laboran"])
 
     def test_archive_scope_and_permissions(self) -> None:
         status, _, _ = self.get_as(

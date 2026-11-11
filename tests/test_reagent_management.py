@@ -791,6 +791,14 @@ class ReagentManagementTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"was archived.", catalog_body)
 
+        repeat_status, _, _ = self.post_form(
+            f"/reagents/{reagent_id}/archive",
+            {"csrf_token": token, "confirm_archive": "yes"},
+        )
+        self.assertEqual(repeat_status, 409)
+        self.assertEqual(self.reagent_snapshot(reagent_id), archived)
+        self.assertEqual(len(self.audit_rows(reagent_id)), 1)
+
     def test_archive_requires_csrf_and_explicit_confirmation(self) -> None:
         reagent_id = self.reagent_ids["archive_ok"]
 
@@ -816,6 +824,22 @@ class ReagentManagementTests(unittest.TestCase):
 
         self.assertIsNone(self.reagent_snapshot(reagent_id)["archived_at"])
         self.assertEqual(self.audit_count(), 0)
+
+    def test_archive_rejects_already_archived_records(self) -> None:
+        reagent_id = self.archived_reagent_ids["archived_a"]
+        before = self.reagent_snapshot(reagent_id)
+        before_audits = self.audit_count()
+
+        token = self.csrf_token(
+            "admin", f"/reagents/{self.reagent_ids['active_a']}"
+        )
+        status, _, _ = self.post_form(
+            f"/reagents/{reagent_id}/archive",
+            {"csrf_token": token, "confirm_archive": "yes"},
+        )
+        self.assertEqual(status, 409)
+        self.assertEqual(self.reagent_snapshot(reagent_id), before)
+        self.assertEqual(self.audit_count(), before_audits)
 
     def test_archive_scope_and_missing_records(self) -> None:
         reagent_id = self.reagent_ids["archive_ok"]

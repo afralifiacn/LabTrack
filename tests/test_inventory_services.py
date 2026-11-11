@@ -272,6 +272,26 @@ class InventoryServiceTests(unittest.TestCase):
 
         self.assertEqual(context.exception.status_code, 422)
 
+    def test_update_equipment_rejects_archived_records(self) -> None:
+        equipment_id = self.make_equipment(code="EQ-UPD-ARCHIVED", name="Frozen")
+        archive_equipment(self.session, self.actor("admin"), equipment_id)
+
+        with self.assertRaises(HTTPException) as context:
+            update_equipment(
+                self.session,
+                self.actor("admin"),
+                equipment_id,
+                name="Changed",
+            )
+
+        self.assertEqual(context.exception.status_code, 409)
+        equipment = self.session.get(Equipment, equipment_id)
+        self.assertEqual(equipment.name, "Frozen")
+        self.assertEqual(equipment.archived_by_id, self.user_ids["admin"])
+        audits = self.audit_rows()
+        self.assertEqual(len(audits), 1)
+        self.assertEqual(audits[0].action, InventoryAuditAction.ARCHIVE.value)
+
     def test_update_signatures_exclude_non_editable_fields(self) -> None:
         update_equipment_parameters = inspect.signature(update_equipment).parameters
         update_reagent_parameters = inspect.signature(update_reagent).parameters
@@ -305,6 +325,13 @@ class InventoryServiceTests(unittest.TestCase):
         self.assertEqual(audits[0].equipment_id, equipment_id)
         self.assertIsNotNone(audits[0].before_values)
         self.assertIsNotNone(audits[0].after_values)
+        before = json.loads(audits[0].before_values)
+        after = json.loads(audits[0].after_values)
+        self.assertIsNone(before["archived_at"])
+        self.assertIsNone(before["archived_by_id"])
+        self.assertIsNotNone(after["archived_at"])
+        self.assertEqual(after["archived_by_id"], self.user_ids["admin"])
+        self.assertEqual(audits[0].occurred_at, archived.archived_at)
 
     def test_archive_equipment_blocks_any_pending_reservation_even_in_past(self) -> None:
         equipment_id = self.make_equipment(code="EQ-PENDING-PAST")
@@ -379,6 +406,62 @@ class InventoryServiceTests(unittest.TestCase):
         self.assertIsNotNone(archived.archived_at)
         self.assertIsNotNone(self.session.get(EquipmentIncident, incident_id))
 
+    def test_archive_equipment_allows_terminal_reservations_with_future_windows(self) -> None:
+        now = datetime.now(timezone.utc)
+        for status in (
+            ReservationStatus.COMPLETED,
+            ReservationStatus.REJECTED,
+            ReservationStatus.CANCELLED,
+        ):
+            with self.subTest(status=status):
+                equipment_id = self.make_equipment(
+                    code=f"EQ-{status.value}-FUTURE",
+                )
+                self.make_reservation(
+                    equipment_id,
+                    status,
+                    start_time=now + timedelta(days=1),
+                    end_time=now + timedelta(days=2),
+                )
+                archived = archive_equipment(
+                    self.session,
+                    self.actor("admin"),
+                    equipment_id,
+                )
+                self.assertIsNotNone(archived.archived_at)
+
+        boundary_equipment_id = self.make_equipment(code="EQ-APPROVED-JUST-PAST")
+        self.make_reservation(
+            boundary_equipment_id,
+            ReservationStatus.APPROVED,
+            start_time=now - timedelta(hours=2),
+            end_time=now - timedelta(seconds=1),
+        )
+        archived = archive_equipment(
+            self.session,
+            self.actor("admin"),
+            boundary_equipment_id,
+        )
+        self.assertIsNotNone(archived.archived_at)
+
+    def test_archive_equipment_rejects_already_archived_records(self) -> None:
+        equipment_id = self.make_equipment(code="EQ-ARCH-TWICE")
+        archived = archive_equipment(
+            self.session,
+            self.actor("admin"),
+            equipment_id,
+        )
+        original_archived_at = archived.archived_at
+
+        with self.assertRaises(HTTPException) as context:
+            archive_equipment(self.session, self.actor("admin"), equipment_id)
+
+        self.assertEqual(context.exception.status_code, 409)
+        equipment = self.session.get(Equipment, equipment_id)
+        self.assertEqual(equipment.archived_at, original_archived_at)
+        self.assertEqual(equipment.archived_by_id, self.user_ids["admin"])
+        self.assertEqual(self.audit_count(), 1)
+
     def test_create_reagent_normalizes_and_audits(self) -> None:
         reagent = create_reagent(
             self.session,
@@ -447,6 +530,29 @@ class InventoryServiceTests(unittest.TestCase):
 
         self.assertEqual(context.exception.status_code, 422)
 
+    def test_update_reagent_rejects_archived_records(self) -> None:
+        reagent_id = self.make_reagent(
+            name="Frozen Reagent",
+            batch_number="LOT-UPD-ARCHIVED",
+        )
+        archive_reagent(self.session, self.actor("admin"), reagent_id)
+
+        with self.assertRaises(HTTPException) as context:
+            update_reagent(
+                self.session,
+                self.actor("admin"),
+                reagent_id,
+                name="Changed Reagent",
+            )
+
+        self.assertEqual(context.exception.status_code, 409)
+        reagent = self.session.get(Reagent, reagent_id)
+        self.assertEqual(reagent.name, "Frozen Reagent")
+        self.assertEqual(reagent.archived_by_id, self.user_ids["admin"])
+        audits = self.audit_rows()
+        self.assertEqual(len(audits), 1)
+        self.assertEqual(audits[0].action, InventoryAuditAction.ARCHIVE.value)
+
     def test_archive_reagent_sets_metadata_and_audits(self) -> None:
         reagent_id = self.make_reagent(name="Buffer Archive", batch_number="LOT-ARCH")
 
@@ -460,6 +566,30 @@ class InventoryServiceTests(unittest.TestCase):
         self.assertEqual(len(audits), 1)
         self.assertEqual(audits[0].action, InventoryAuditAction.ARCHIVE.value)
         self.assertEqual(audits[0].reagent_id, reagent_id)
+        before = json.loads(audits[0].before_values)
+        after = json.loads(audits[0].after_values)
+        self.assertIsNone(before["archived_at"])
+        self.assertIsNone(before["archived_by_id"])
+        self.assertIsNotNone(after["archived_at"])
+        self.assertEqual(after["archived_by_id"], self.user_ids["admin"])
+        self.assertEqual(audits[0].occurred_at, archived.archived_at)
+
+    def test_archive_reagent_rejects_already_archived_records(self) -> None:
+        reagent_id = self.make_reagent(
+            name="Buffer Twice",
+            batch_number="LOT-ARCH-TWICE",
+        )
+        archived = archive_reagent(self.session, self.actor("admin"), reagent_id)
+        original_archived_at = archived.archived_at
+
+        with self.assertRaises(HTTPException) as context:
+            archive_reagent(self.session, self.actor("admin"), reagent_id)
+
+        self.assertEqual(context.exception.status_code, 409)
+        reagent = self.session.get(Reagent, reagent_id)
+        self.assertEqual(reagent.archived_at, original_archived_at)
+        self.assertEqual(reagent.archived_by_id, self.user_ids["admin"])
+        self.assertEqual(self.audit_count(), 1)
 
     def test_actor_resolution_rejects_missing_transient_missing_record_and_invalid_role(self) -> None:
         with self.assertRaises(HTTPException) as missing_context:
