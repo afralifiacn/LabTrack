@@ -11,6 +11,17 @@
     <h1 class="mt-1 text-2xl font-bold text-slate-900">{{ reagent.name }}</h1>
   </div>
 
+  {% if can_manage and not reagent.archived_at %}
+  <div class="mt-5 flex flex-wrap items-center gap-3">
+    <a href="/reagents/{{ reagent.id }}/edit" class="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">Edit reagent</a>
+    <form method="post" action="/reagents/{{ reagent.id }}/archive" class="inline" onsubmit="return confirm('Archive this reagent batch? This action cannot be undone from the catalog.');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="confirm_archive" value="yes">
+      <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2">Archive reagent</button>
+    </form>
+  </div>
+  {% endif %}
+
   {% if reagent.archived_at %}
   <div class="mt-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
     <p class="font-semibold">Archived reagent batch</p>
