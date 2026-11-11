@@ -1,7 +1,8 @@
 from enum import Enum
+from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -11,6 +12,8 @@ from app.core.authorization import (
     require_permission,
 )
 from app.core.database import get_db
+from app.core.flash import add_flash
+from app.core.security import get_or_create_csrf_token, validate_csrf_token
 from app.models import (
     Equipment,
     EquipmentCondition,
@@ -23,6 +26,11 @@ from app.services.authorization import (
     scope_equipment_query,
     scope_laboratory_query,
 )
+from app.services.inventory import (
+    archive_equipment,
+    create_equipment,
+    update_equipment,
+)
 
 
 class ArchiveStatus(str, Enum):
@@ -32,6 +40,103 @@ class ArchiveStatus(str, Enum):
 
 
 router = APIRouter(prefix="/equipment", tags=["Equipment"])
+
+_EDITABLE_FORM_FIELDS = (
+    "asset_code",
+    "name",
+    "brand_model",
+    "storage_location",
+    "condition",
+    "operational_status",
+)
+
+
+def _form_text(form: Any, key: str) -> str:
+    value = form.get(key)
+    return value if isinstance(value, str) else ""
+
+
+def _laboratory_id_from_form(form: Any) -> object:
+    """Pass valid integers to the service; let it reject every other value."""
+    raw_value = form.get("laboratory_id")
+    if not isinstance(raw_value, str):
+        return raw_value
+    try:
+        return int(raw_value)
+    except ValueError:
+        return raw_value
+
+
+def _create_form_values(form: Any | None = None) -> dict[str, str]:
+    values = {
+        "laboratory_id": "",
+        "asset_code": "",
+        "name": "",
+        "brand_model": "",
+        "storage_location": "",
+        "condition": EquipmentCondition.GOOD.value,
+        "operational_status": OperationalStatus.AVAILABLE.value,
+    }
+    if form is not None:
+        for key in values:
+            values[key] = _form_text(form, key)
+    return values
+
+
+def _equipment_form_values(equipment: Equipment) -> dict[str, str]:
+    return {
+        "asset_code": equipment.asset_code,
+        "name": equipment.name,
+        "brand_model": equipment.brand_model or "",
+        "storage_location": equipment.storage_location,
+        "condition": equipment.condition,
+        "operational_status": equipment.operational_status,
+    }
+
+
+def _management_laboratories(
+    db: Session,
+    current_user: User,
+) -> list[Laboratory]:
+    return list(
+        db.scalars(
+            scope_laboratory_query(
+                select(Laboratory).order_by(Laboratory.name),
+                current_user,
+                Laboratory.id,
+                catalog_view=False,
+            )
+        ).all()
+    )
+
+
+def _render_form(
+    request: Request,
+    *,
+    equipment: Equipment | None,
+    form_values: dict[str, str],
+    laboratories: list[Laboratory] | None = None,
+    error: str | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    settings = request.app.state.settings
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="equipment/form.html",
+        context={
+            "project_name": settings.PROJECT_NAME,
+            "project_title": settings.PROJECT_TITLE,
+            "equipment": equipment,
+            "form": form_values,
+            "laboratories": laboratories or [],
+            "conditions": list(EquipmentCondition),
+            "operational_statuses": list(OperationalStatus),
+            "csrf_token": get_or_create_csrf_token(request.session),
+            "error": error,
+            "is_edit": equipment is not None,
+        },
+        status_code=status_code,
+    )
 
 
 @router.get("", response_class=HTMLResponse)
@@ -114,6 +219,10 @@ async def equipment_catalog(
             "operational_statuses": list(OperationalStatus),
             "conditions": list(EquipmentCondition),
             "can_view_archived": can_view_archived,
+            "can_manage": can_view_archived,
+            "csrf_token": get_or_create_csrf_token(request.session)
+            if can_view_archived
+            else None,
             "archive_statuses": (
                 (ArchiveStatus.ACTIVE.value, "Active"),
                 (ArchiveStatus.ARCHIVED.value, "Archived"),
@@ -134,15 +243,166 @@ async def equipment_catalog(
     )
 
 
+@router.get("/new", response_class=HTMLResponse)
+async def equipment_new(
+    request: Request,
+    current_user: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    return _render_form(
+        request,
+        equipment=None,
+        form_values=_create_form_values(),
+        laboratories=_management_laboratories(db, current_user),
+    )
+
+
+@router.post("", response_class=HTMLResponse, response_model=None)
+async def equipment_create(
+    request: Request,
+    current_user: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    db: Session = Depends(get_db),
+) -> HTMLResponse | RedirectResponse:
+    form = await request.form()
+    if not validate_csrf_token(request.session, form.get("csrf_token")):
+        raise HTTPException(status_code=403, detail="Invalid CSRF token.")
+
+    form_values = _create_form_values(form)
+    try:
+        equipment = create_equipment(
+            db,
+            current_user,
+            laboratory_id=_laboratory_id_from_form(form),
+            asset_code=form_values["asset_code"],
+            name=form_values["name"],
+            brand_model=form_values["brand_model"] or None,
+            storage_location=form_values["storage_location"],
+            condition=form_values["condition"],
+            operational_status=form_values["operational_status"],
+        )
+    except HTTPException as exc:
+        if exc.status_code in (409, 422):
+            return _render_form(
+                request,
+                equipment=None,
+                form_values=form_values,
+                laboratories=_management_laboratories(db, current_user),
+                error=exc.detail,
+                status_code=exc.status_code,
+            )
+        raise
+
+    add_flash(
+        request.session,
+        f"Equipment {equipment.asset_code} was created.",
+        "success",
+    )
+    return RedirectResponse(f"/equipment/{equipment.id}", status_code=303)
+
+
+@router.get("/{equipment_id}/edit", response_class=HTMLResponse)
+async def equipment_edit_form(
+    request: Request,
+    equipment_id: int = Path(ge=1),
+    current_user: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    equipment = get_scoped_equipment(db, current_user, equipment_id)
+    if equipment.archived_at is not None:
+        raise HTTPException(status_code=409, detail="Record is already archived.")
+    return _render_form(
+        request,
+        equipment=equipment,
+        form_values=_equipment_form_values(equipment),
+    )
+
+
+@router.post("/{equipment_id}/edit", response_class=HTMLResponse, response_model=None)
+async def equipment_update(
+    request: Request,
+    equipment_id: int = Path(ge=1),
+    current_user: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    db: Session = Depends(get_db),
+) -> HTMLResponse | RedirectResponse:
+    form = await request.form()
+    if not validate_csrf_token(request.session, form.get("csrf_token")):
+        raise HTTPException(status_code=403, detail="Invalid CSRF token.")
+
+    form_values = {
+        field: _form_text(form, field) for field in _EDITABLE_FORM_FIELDS
+    }
+    try:
+        equipment = update_equipment(
+            db,
+            current_user,
+            equipment_id,
+            asset_code=form_values["asset_code"],
+            name=form_values["name"],
+            brand_model=form_values["brand_model"] or None,
+            storage_location=form_values["storage_location"],
+            condition=form_values["condition"],
+            operational_status=form_values["operational_status"],
+        )
+    except HTTPException as exc:
+        if exc.status_code in (409, 422):
+            equipment = get_scoped_equipment(db, current_user, equipment_id)
+            if equipment.archived_at is not None:
+                raise
+            return _render_form(
+                request,
+                equipment=equipment,
+                form_values=form_values,
+                error=exc.detail,
+                status_code=exc.status_code,
+            )
+        raise
+
+    add_flash(
+        request.session,
+        f"Equipment {equipment.asset_code} was updated.",
+        "success",
+    )
+    return RedirectResponse(f"/equipment/{equipment.id}", status_code=303)
+
+
+@router.post("/{equipment_id}/archive", response_class=HTMLResponse)
+async def equipment_archive(
+    request: Request,
+    equipment_id: int = Path(ge=1),
+    current_user: User = Depends(require_permission(Permission.MANAGE_INVENTORY)),
+    db: Session = Depends(get_db),
+) -> RedirectResponse:
+    form = await request.form()
+    if not validate_csrf_token(request.session, form.get("csrf_token")):
+        raise HTTPException(status_code=403, detail="Invalid CSRF token.")
+    if form.get("confirm_archive") != "yes":
+        raise HTTPException(
+            status_code=422,
+            detail="Archive confirmation is required.",
+        )
+
+    equipment = archive_equipment(db, current_user, equipment_id)
+    add_flash(
+        request.session,
+        f"Equipment {equipment.asset_code} was archived.",
+        "success",
+    )
+    return RedirectResponse("/equipment", status_code=303)
+
+
 @router.get("/{equipment_id}", response_class=HTMLResponse)
 async def equipment_detail(
     request: Request,
-    equipment_id: int,
+    equipment_id: int = Path(ge=1),
     current_user: User = Depends(require_permission(Permission.VIEW_CATALOG)),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
     equipment = get_scoped_equipment(db, current_user, equipment_id)
     settings = request.app.state.settings
+    can_manage = has_user_permission(
+        current_user,
+        Permission.MANAGE_INVENTORY,
+    )
 
     return request.app.state.templates.TemplateResponse(
         request=request,
@@ -151,5 +411,9 @@ async def equipment_detail(
             "project_name": settings.PROJECT_NAME,
             "project_title": settings.PROJECT_TITLE,
             "equipment": equipment,
+            "can_manage": can_manage,
+            "csrf_token": get_or_create_csrf_token(request.session)
+            if can_manage
+            else None,
         },
     )

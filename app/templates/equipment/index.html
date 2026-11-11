@@ -9,7 +9,12 @@
       <p class="text-sm font-semibold text-brand-700">Laboratory resources</p>
       <h1 class="mt-1 text-2xl font-bold text-slate-900">Equipment catalog</h1>
     </div>
-    <p class="text-sm text-slate-500">{{ equipment|length }} result{% if equipment|length != 1 %}s{% endif %}</p>
+    <div class="flex flex-wrap items-center gap-3">
+      <p class="text-sm text-slate-500">{{ equipment|length }} result{% if equipment|length != 1 %}s{% endif %}</p>
+      {% if can_manage %}
+      <a href="/equipment/new" class="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">Add equipment</a>
+      {% endif %}
+    </div>
   </div>
 
   <form method="get" action="/equipment" class="mt-6 grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 {% if can_view_archived %}lg:grid-cols-6{% else %}lg:grid-cols-5{% endif %}">
@@ -75,6 +80,7 @@
             <th scope="col" class="px-4 py-3">Condition</th>
             <th scope="col" class="px-4 py-3">Operational status</th>
             <th scope="col" class="px-4 py-3">Location</th>
+            {% if can_manage %}<th scope="col" class="px-4 py-3">Actions</th>{% endif %}
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -90,6 +96,22 @@
             <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ item.condition|replace('_', ' ')|title }}</td>
             <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ item.operational_status|replace('_', ' ')|title }}{% if item.is_manually_restricted %}<span class="ml-2 inline-flex rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">Restricted</span>{% endif %}</td>
             <td class="min-w-40 px-4 py-3 text-slate-600">{{ item.storage_location }}</td>
+            {% if can_manage %}
+            <td class="whitespace-nowrap px-4 py-3">
+              {% if not item.archived_at %}
+              <div class="flex items-center gap-3">
+                <a href="/equipment/{{ item.id }}/edit" class="font-medium text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">Edit</a>
+                <form method="post" action="/equipment/{{ item.id }}/archive" class="inline" onsubmit="return confirm('Archive this equipment? This action cannot be undone from the catalog.');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="confirm_archive" value="yes">
+                  <button type="submit" class="font-medium text-red-700 underline decoration-red-300 underline-offset-4 hover:text-red-900">Archive</button>
+                </form>
+              </div>
+              {% else %}
+              <span class="text-xs text-slate-400">Archived</span>
+              {% endif %}
+            </td>
+            {% endif %}
           </tr>
           {% endfor %}
         </tbody>

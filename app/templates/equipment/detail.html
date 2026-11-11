@@ -12,6 +12,17 @@
     {% if equipment.brand_model %}<p class="mt-2 text-sm text-slate-600">{{ equipment.brand_model }}</p>{% endif %}
   </div>
 
+  {% if can_manage and not equipment.archived_at %}
+  <div class="mt-5 flex flex-wrap items-center gap-3">
+    <a href="/equipment/{{ equipment.id }}/edit" class="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">Edit equipment</a>
+    <form method="post" action="/equipment/{{ equipment.id }}/archive" class="inline" onsubmit="return confirm('Archive this equipment? This action cannot be undone from the catalog.');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="confirm_archive" value="yes">
+      <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2">Archive equipment</button>
+    </form>
+  </div>
+  {% endif %}
+
   {% if equipment.archived_at %}
   <div class="mt-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
     <p class="font-semibold">Archived equipment</p>

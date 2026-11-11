@@ -13,6 +13,7 @@ from app.core.config import (
     validate_secret_key,
 )
 from app.core.database import create_session_factory
+from app.core.flash import pop_flash_messages
 from app.routers import auth
 from app.routers import dashboard
 from app.routers import equipment
@@ -53,6 +54,7 @@ def create_app(settings: Settings, database_engine: Engine) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
     app.state.templates = Jinja2Templates(directory=str(templates_dir))
+    app.state.templates.env.globals["pop_flash_messages"] = pop_flash_messages
     app.state.settings = settings
     app.state.database_engine = database_engine
     app.state.session_factory = create_session_factory(database_engine)

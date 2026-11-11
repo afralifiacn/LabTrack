@@ -75,6 +75,14 @@
 
   <!-- Main Page Content -->
   <main class="flex-grow">
+    {% set flash_messages = pop_flash_messages(request.session) %}
+    {% if flash_messages %}
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 space-y-2">
+      {% for item in flash_messages %}
+      <p role="status" class="rounded-md border px-4 py-3 text-sm {% if item.category == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-900{% elif item.category == 'error' %}border-red-200 bg-red-50 text-red-800{% else %}border-slate-200 bg-slate-50 text-slate-700{% endif %}">{{ item.message }}</p>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 
