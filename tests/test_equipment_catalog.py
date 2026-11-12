@@ -392,10 +392,78 @@ class EquipmentCatalogTests(unittest.TestCase):
         after = self.fetch("GET", "/equipment")[2]
         self.assertIn(b"EQ-B-001", after)
 
+    def test_blank_optional_filters_behave_as_absent(self) -> None:
+        blank_query = urlencode(
+            {
+                "search": "",
+                "laboratory_id": "",
+                "operational_status": "",
+                "condition": "",
+                "archive_status": "",
+            }
+        )
+        status, _, body = self.request_as("admin", f"/equipment?{blank_query}")
+        self.assertEqual(status, 200)
+        for equipment in self.equipment.values():
+            self.assertIn(equipment.asset_code.encode(), body)
+        self.assertNotIn(b"EQ-A-ARCH", body)
+        self.assertNotIn(b"EQ-B-ARCH", body)
+        self.assertIn(b'value="active" selected', body)
+
+        whitespace_query = urlencode(
+            {
+                "laboratory_id": " ",
+                "operational_status": " ",
+                "condition": " ",
+                "archive_status": " ",
+            }
+        )
+        status, _, whitespace_body = self.request_as(
+            "admin",
+            f"/equipment?{whitespace_query}",
+        )
+        self.assertEqual(status, 200)
+        for equipment in self.equipment.values():
+            self.assertIn(equipment.asset_code.encode(), whitespace_body)
+        self.assertNotIn(b"EQ-A-ARCH", whitespace_body)
+        self.assertNotIn(b"EQ-B-ARCH", whitespace_body)
+        self.assertIn(b'value="active" selected', whitespace_body)
+
+    def test_blank_filters_keep_role_scope_and_archive_defaults(self) -> None:
+        blank_query = urlencode(
+            {
+                "laboratory_id": "",
+                "operational_status": "",
+                "condition": "",
+                "archive_status": "",
+            }
+        )
+        status, _, laboran_body = self.request_as(
+            "laboran",
+            f"/equipment?{blank_query}",
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"EQ-A-001", laboran_body)
+        self.assertNotIn(b"EQ-B-001", laboran_body)
+        self.assertNotIn(b"EQ-A-ARCH", laboran_body)
+        self.assertNotIn(b"Laboratory B", laboran_body)
+
+        for user_key in ("student", "researcher"):
+            with self.subTest(user=user_key):
+                status, _, body = self.request_as(
+                    user_key,
+                    f"/equipment?{blank_query}",
+                )
+                self.assertEqual(status, 200)
+                self.assertIn(b"EQ-A-001", body)
+                self.assertNotIn(b"EQ-A-ARCH", body)
+                self.assertNotIn(b"EQ-B-ARCH", body)
+
     def test_invalid_filters_return_422_and_inaccessible_lab_returns_empty(self) -> None:
         for query in (
             "operational_status=UNKNOWN",
             "condition=UNKNOWN",
+            "archive_status=UNKNOWN",
             "laboratory_id=not-a-number",
             "laboratory_id=0",
         ):

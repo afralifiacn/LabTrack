@@ -68,7 +68,7 @@ flowchart TD
 - **Demo Login**: Demo login is disabled by default and requires `DEMO_LOGIN_ENABLED=true`. It is allowed only in the explicitly permitted `development` or `demo` environment (after trimming and case normalization); `production` and every other environment reject it regardless of the flag. The login page offers Admin (`admin@ui.ac.id`, `ADMIN`), Laboran (`laboran@ui.ac.id`, `LAB_ASSISTANT`), Student (`student@ui.ac.id`, `STUDENT`), and Researcher (`researcher@ui.ac.id`, `RESEARCHER`) controls backed by a fixed server-side account-key allowlist. The handler validates CSRF, confirms the allowlisted account and expected role, then uses the normal session clearing and CSRF rotation flow. It never trusts client-supplied identity data and does not write to the database.
 - **Stateless Logout Limitation**: Clearing the browser's session cookie does not revoke a copied authenticated cookie. A copy can remain usable until the eight-hour cookie lifetime expires; stronger revocation should be considered before protected routes are introduced.
 - **Environment-Based Secret Management**: The application secret key (`SECRET_KEY`) is read from environment variables or a local `.env` file via `pydantic-settings`. The application enforces a startup check to prevent booting with missing or default dummy secrets in non-development modes.
-- **CSRF Protection**: The current `/login`, `/demo-login`, and `/logout` POST handlers validate the submitted CSRF token directly against the session. CSRF validation is not global FastAPI middleware. Every future state-changing route (POST, PUT, or DELETE) must also validate the session CSRF token before processing the request.
+- **CSRF Protection**: The `/login`, `/demo-login`, and `/logout` POST handlers validate the submitted CSRF token directly against the session, as do the reservation submission, approval, rejection, and cancellation POST handlers. CSRF validation is not global FastAPI middleware. Every future state-changing route (POST, PUT, or DELETE) must also validate the session CSRF token before processing the request.
 - **Administrative Demo Reset Protection**: The reset endpoint (`POST /admin/reset-demo-data`) is strictly restricted to the `ADMIN` role and requires explicit confirmation (via a dedicated confirmation modal with a deliberate confirmation prompt). It may reset only disposable demonstration or test data, never real operational records; ordinary operational records must be retained, archived, or deactivated rather than hard-deleted.
 
 ### 2.3 Database Migration and Legacy Adoption
@@ -351,7 +351,7 @@ If `is_manually_restricted == TRUE`, or if `operational_status` is in `['OUT_OF_
      2. **In-Transaction Overlap Query**: Inside this isolated transaction, the service queries existing `APPROVED` reservations for that `equipment_id` overlapping with $R_A$. If an overlapping approved reservation is found (e.g., approved a millisecond prior by another process), the transaction rolls back immediately and returns a validation error.
      3. **In-Transaction Eligibility Re-Validation**: The service re-checks the target equipment's `operational_status` and `is_manually_restricted` flag. If the machine was restricted or set to `OUT_OF_SERVICE` while the reservation was pending, approval is rejected.
      4. Reservation $R_A$ is updated to `status = 'APPROVED'`, recording `reviewed_by_id` and `reviewed_at = NOW()`.
-     5. The service executes an atomic bulk update transitioning all other `PENDING` reservations on the same `equipment_id` that overlap with $R_A$ to `status = 'REJECTED'`.
+     5. All overlapping pending reservations are updated within the same BEGIN IMMEDIATE transaction, ensuring the approval and automatic rejections are committed or rolled back together.
      6. The `rejection_reason` on all auto-rejected records is populated with:  
         `"Automatically rejected: Timeslot conflict with approved reservation #<R_A.id> (<start> - <end>)."`
      7. The transaction commits atomically. Rejected records are preserved in the database for historical and user-transparency purposes.
@@ -474,7 +474,7 @@ The development is divided into six sequential major sprints. Sprint 1's A-C ite
   - **Sprint 2D: Role-Based Authorization Infrastructure (complete).**
     - Resolve authenticated users and roles from database-backed session identities.
     - Centralize permission dependencies and reusable database-backed laboratory, owner, and nested-resource scopes.
-- **Sprint 3: Core Inventory**
+- **Sprint 3: Core Inventory (complete)**
   - **Sprint 3A: Read-Only Equipment Catalog (complete).**
     - Implement an equipment listing and individual detail view for authenticated catalog users.
     - Support search by equipment name or asset code, plus laboratory, operational-status, and physical-condition filters using the model's defined enum values.
@@ -486,7 +486,7 @@ The development is divided into six sequential major sprints. Sprint 1's A-C ite
     - Apply `VIEW_CATALOG` and the existing reagent/laboratory scope helpers to list data, filter options, and detail routes. Admin, Student, and Researcher have faculty-wide catalog visibility; Laboran visibility follows current laboratory assignments.
     - Cover authentication, role scope, query validation, search/filter behavior, alert boundaries, distinct batches, ordering, and empty states in `tests/test_reagent_catalog.py`.
     - Keep this slice read-only; borrowing, checkout, consumption tracking, and inventory mutation are not included.
-  - **Inventory management:** create/edit/archive operations are being delivered in Sprint 3C; hard deletion of operational inventory is prohibited.
+  - **Inventory management:** create/edit/archive operations are complete in Sprint 3C; hard deletion of operational inventory is prohibited.
   - **Sprint 3C-1: Database & Migration Foundation (complete).** Add Alembic baseline/adoption workflow, archival and normalized-key schema, inventory audit records, read-only preflight, and migration/model tests.
   - **Sprint 3C-2: Inventory Management Service Layer (complete).**
     - Add scoped equipment and reagent-batch create/edit/archive services with shared authenticated actor resolution via a database reload.
@@ -496,11 +496,22 @@ The development is divided into six sequential major sprints. Sprint 1's A-C ite
     - Write immutable inventory audit rows in the same transaction as each mutation, with the service owning the commit/rollback boundary.
     - Cover service behavior and all six audit-failure rollback cases in `tests/test_inventory_services.py`.
     - This slice is service-layer only; routes, forms, templates, and frontend integration are not included.
-  - **Sprint 3C-3: UI Integration & Regression Verification (planned).** Add catalog management UI and cross-role regression coverage.
-- **Sprint 4: Reservations**
+  - **Sprint 3C-3: UI Integration & Regression Verification (complete).** Delivered catalog management UI and cross-role regression coverage.
+- **Phase 0: Preview Polish (complete)**
+  - Normalize blank optional equipment and reagent catalog filters while preserving strict validation for invalid nonempty values.
+  - Resolve navigation identity from the database-backed session, display Admin, Laboran, Student, and Researcher role labels, and provide CSRF-protected logout.
+  - Synchronize status indicators and documentation with completed Sprint 1–3 work ahead of reservation implementation.
+- **Sprint 4: Reservations (complete)**
   - Implement booking submission interface (start/end datetime picker, purpose, duration validation $\ge 30$ mins).
+    - Delivered authenticated booking and submission routes with reservation-eligible equipment selection, WIB date/time parsing, future-start validation, end-after-start enforcement, and a required purpose limited to 2,000 characters.
+    - Store reservation timestamps in UTC and render WIB values consistently in forms, lists, details, and automatic-rejection explanations.
   - Build Laboran reservation review queue.
+    - Delivered a database-scoped reservation list with pending-first ordering and status/equipment filters, plus reservation detail pages with approval and manual-rejection controls for Laboran reviewers.
+    - Admin visibility is faculty-wide; Laboran visibility follows current laboratory assignments; Students and Researchers see only their own reservations. Manual rejection is limited to pending reservations and requires a reason of at most 500 characters.
   - Implement atomic database approval transaction: verifying availability, setting `APPROVED`, and automatically rejecting overlapping `PENDING` bookings with system-generated explanations.
+    - Approval runs inside a `BEGIN IMMEDIATE` transaction that rechecks permission, pending status, equipment eligibility, and approved overlaps before committing the approval and all automatic rejections together.
+    - Overlapping pending reservations are transitioned to `REJECTED` with a system-generated explanation that identifies the approved reservation and its WIB timeslot. Owners may cancel their own pending reservations; cancellation clears review metadata.
+    - `tests/test_timezone.py`, `tests/test_reservation_services.py`, `tests/test_reservation_routes.py`, and `tests/test_reservation_concurrency.py` cover WIB/UTC behavior, validation, role-based visibility, CSRF, transactional rollback, and file-backed SQLite concurrency.
 - **Sprint 5: Incident Management**
   - Implement blame-free damage reporting interface for Students and Researchers.
   - Implement automatic precautionary status update: `CRITICAL` reports immediately set equipment to `OUT_OF_SERVICE`.

@@ -14,10 +14,13 @@ from app.core.config import (
 )
 from app.core.database import create_session_factory
 from app.core.flash import pop_flash_messages
+from app.core.navigation import build_navigation_context
+from app.core.timezone import format_wib
 from app.routers import auth
 from app.routers import dashboard
 from app.routers import equipment
 from app.routers import reagents
+from app.routers import reservations
 
 
 def create_app(settings: Settings, database_engine: Engine) -> FastAPI:
@@ -55,6 +58,8 @@ def create_app(settings: Settings, database_engine: Engine) -> FastAPI:
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
     app.state.templates = Jinja2Templates(directory=str(templates_dir))
     app.state.templates.env.globals["pop_flash_messages"] = pop_flash_messages
+    app.state.templates.env.filters["wib"] = format_wib
+    app.state.templates.context_processors.append(build_navigation_context)
     app.state.settings = settings
     app.state.database_engine = database_engine
     app.state.session_factory = create_session_factory(database_engine)
@@ -82,4 +87,5 @@ def create_app(settings: Settings, database_engine: Engine) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(equipment.router)
     app.include_router(reagents.router)
+    app.include_router(reservations.router)
     return app

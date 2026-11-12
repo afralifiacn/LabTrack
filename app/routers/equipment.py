@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -13,6 +13,7 @@ from app.core.authorization import (
 )
 from app.core.database import get_db
 from app.core.flash import add_flash
+from app.core.query import BlankQueryAsNone, OptionalPositiveIntQuery
 from app.core.security import get_or_create_csrf_token, validate_csrf_token
 from app.models import (
     Equipment,
@@ -143,13 +144,17 @@ def _render_form(
 async def equipment_catalog(
     request: Request,
     search: str | None = Query(default=None, max_length=100),
-    laboratory_id: int | None = Query(default=None, ge=1),
-    operational_status: OperationalStatus | None = None,
-    condition: EquipmentCondition | None = None,
-    archive_status: ArchiveStatus = ArchiveStatus.ACTIVE,
+    laboratory_id: OptionalPositiveIntQuery = None,
+    operational_status: Annotated[
+        OperationalStatus | None,
+        BlankQueryAsNone,
+    ] = None,
+    condition: Annotated[EquipmentCondition | None, BlankQueryAsNone] = None,
+    archive_status: Annotated[ArchiveStatus | None, BlankQueryAsNone] = None,
     current_user: User = Depends(require_permission(Permission.VIEW_CATALOG)),
     db: Session = Depends(get_db),
 ) -> HTMLResponse:
+    archive_status = archive_status or ArchiveStatus.ACTIVE
     can_view_archived = has_user_permission(
         current_user,
         Permission.MANAGE_INVENTORY,

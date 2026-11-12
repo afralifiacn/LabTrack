@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Reservation #{{ reservation.id }} — {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <a href="/reservations" class="text-sm font-medium text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">&larr; Reservations</a>
+
+  <div class="mt-5 flex flex-col gap-2 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p class="text-sm font-semibold text-brand-700">Reservation #{{ reservation.id }}</p>
+      <h1 class="mt-1 text-2xl font-bold text-slate-900">{{ reservation.equipment.name }}</h1>
+      <p class="mt-2 text-sm text-slate-600">{{ reservation.equipment.asset_code }} &middot; {{ reservation.equipment.laboratory.name }} ({{ reservation.equipment.laboratory.code }})</p>
+    </div>
+    <div>
+      {% if reservation.status == 'PENDING' %}
+      <span class="inline-flex rounded border border-amber-300 bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-900" data-testid="reservation-status">Pending</span>
+      {% elif reservation.status == 'APPROVED' %}
+      <span class="inline-flex rounded border border-emerald-300 bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-900" data-testid="reservation-status">Approved</span>
+      {% elif reservation.status == 'REJECTED' %}
+      <span class="inline-flex rounded border border-red-300 bg-red-50 px-3 py-1 text-sm font-semibold text-red-800" data-testid="reservation-status">Rejected</span>
+      {% elif reservation.status == 'CANCELLED' %}
+      <span class="inline-flex rounded border border-slate-300 bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700" data-testid="reservation-status">Cancelled</span>
+      {% else %}
+      <span class="inline-flex rounded border border-slate-300 bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700" data-testid="reservation-status">{{ reservation.status|replace('_', ' ')|title }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if error %}
+  <div class="mt-5 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+    {{ error }}
+  </div>
+  {% endif %}
+
+  <dl class="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
+    <div>
+      <dt class="text-xs font-semibold uppercase text-slate-500">Requester</dt>
+      <dd class="mt-1 text-sm text-slate-900">{{ reservation.user.name }}</dd>
+    </div>
+    <div>
+      <dt class="text-xs font-semibold uppercase text-slate-500">Submitted</dt>
+      <dd class="mt-1 text-sm text-slate-900">{{ reservation.created_at|wib }} WIB</dd>
+    </div>
+    <div>
+      <dt class="text-xs font-semibold uppercase text-slate-500">Start (WIB)</dt>
+      <dd class="mt-1 text-sm text-slate-900" data-testid="reservation-start">{{ reservation.start_time|wib }} WIB</dd>
+    </div>
+    <div>
+      <dt class="text-xs font-semibold uppercase text-slate-500">End (WIB)</dt>
+      <dd class="mt-1 text-sm text-slate-900" data-testid="reservation-end">{{ reservation.end_time|wib }} WIB</dd>
+    </div>
+    <div class="sm:col-span-2">
+      <dt class="text-xs font-semibold uppercase text-slate-500">Purpose</dt>
+      <dd class="mt-1 whitespace-pre-line text-sm text-slate-900">{{ reservation.purpose }}</dd>
+    </div>
+    <div>
+      <dt class="text-xs font-semibold uppercase text-slate-500">Reviewer</dt>
+      <dd class="mt-1 text-sm text-slate-900">
+        {% if reservation.reviewed_by %}{{ reservation.reviewed_by.name }}{% else %}<span class="text-slate-400">&mdash;</span>{% endif %}
+      </dd>
+    </div>
+    <div>
+      <dt class="text-xs font-semibold uppercase text-slate-500">Decision time (WIB)</dt>
+      <dd class="mt-1 text-sm text-slate-900">
+        {% if reservation.reviewed_at %}{{ reservation.reviewed_at|wib }} WIB{% else %}<span class="text-slate-400">&mdash;</span>{% endif %}
+      </dd>
+    </div>
+    {% if reservation.rejection_reason %}
+    <div class="sm:col-span-2">
+      <dt class="text-xs font-semibold uppercase text-slate-500">Rejection reason</dt>
+      <dd class="mt-1 whitespace-pre-line rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" data-testid="rejection-reason">{{ reservation.rejection_reason }}</dd>
+    </div>
+    {% endif %}
+  </dl>
+
+  {% if can_approve or can_reject or can_cancel %}
+  <div class="mt-8 border-t border-slate-200 pt-6">
+    <h2 class="text-base font-semibold text-slate-900">Actions</h2>
+
+    {% if can_approve %}
+    <form method="post" action="/reservations/{{ reservation.id }}/approve" class="mt-4 inline-flex" onsubmit="return confirm('Approve this reservation? Overlapping pending requests will be automatically rejected.');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-700 focus:ring-offset-2">Approve reservation</button>
+    </form>
+    {% endif %}
+
+    {% if can_reject %}
+    <form method="post" action="/reservations/{{ reservation.id }}/reject" class="mt-5 space-y-3 rounded-md border border-red-200 bg-red-50/40 p-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="rejection_reason" class="block text-sm font-medium text-slate-800">Rejection reason</label>
+      <textarea id="rejection_reason" name="rejection_reason" rows="3" required maxlength="500"
+                class="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500/20"></textarea>
+      <p class="text-xs text-slate-600">Required. Maximum 500 characters.</p>
+      <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2">Reject reservation</button>
+    </form>
+    {% endif %}
+
+    {% if can_cancel %}
+    <form method="post" action="/reservations/{{ reservation.id }}/cancel" class="mt-5 inline-flex" onsubmit="return confirm('Cancel this reservation?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2">Cancel reservation</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

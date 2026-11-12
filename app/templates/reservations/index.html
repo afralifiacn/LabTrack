@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Reservations — {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p class="text-sm font-semibold text-brand-700">Equipment scheduling</p>
+      <h1 class="mt-1 text-2xl font-bold text-slate-900">Reservations</h1>
+      {% if can_review %}
+      <p class="mt-2 text-sm text-slate-600">Review pending requests from your assigned laboratories. Pending requests are listed first.</p>
+      {% else %}
+      <p class="mt-2 text-sm text-slate-600">Track your booking requests and their review status.</p>
+      {% endif %}
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <p class="text-sm text-slate-500">{{ reservations|length }} result{% if reservations|length != 1 %}s{% endif %}</p>
+      <a href="/reservations/new" class="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">New reservation</a>
+    </div>
+  </div>
+
+  <form method="get" action="/reservations" class="mt-6 grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-3">
+    <div>
+      <label for="status" class="block text-sm font-medium text-slate-700">Status</label>
+      <select id="status" name="status" class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+        <option value="">All statuses</option>
+        {% for item in statuses %}
+        <option value="{{ item.value }}" {% if selected_status == item.value %}selected{% endif %}>{{ item.value|replace('_', ' ')|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="equipment_id" class="block text-sm font-medium text-slate-700">Equipment ID <span class="font-normal text-slate-500">(optional)</span></label>
+      <input id="equipment_id" name="equipment_id" type="number" min="1" value="{{ selected_equipment_id if selected_equipment_id is not none else '' }}"
+             class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+    </div>
+    <div class="flex items-end gap-3">
+      <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">Apply filters</button>
+      {% if has_filters %}
+      <a href="/reservations" class="text-sm font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900">Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
+  {% if reservations %}
+  <div class="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <tr>
+            <th scope="col" class="px-4 py-3">Equipment</th>
+            <th scope="col" class="px-4 py-3">Requester</th>
+            <th scope="col" class="px-4 py-3">Window (WIB)</th>
+            <th scope="col" class="px-4 py-3">Status</th>
+            <th scope="col" class="px-4 py-3">Reviewer</th>
+            <th scope="col" class="px-4 py-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for item in reservations %}
+          <tr class="align-top hover:bg-slate-50" data-testid="reservation-row">
+            <td class="min-w-52 px-4 py-3">
+              <a href="/reservations/{{ item.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">#{{ item.id }} — {{ item.equipment.name }}</a>
+              <p class="mt-1 text-xs text-slate-500">{{ item.equipment.asset_code }} &middot; {{ item.equipment.laboratory.name }}</p>
+            </td>
+            <td class="min-w-40 px-4 py-3 text-slate-700">{{ item.user.name }}</td>
+            <td class="whitespace-nowrap px-4 py-3 text-slate-700">
+              {{ item.start_time|wib }}<br>
+              <span class="text-xs text-slate-500">to {{ item.end_time|wib }}</span>
+            </td>
+            <td class="whitespace-nowrap px-4 py-3">
+              {% if item.status == 'PENDING' %}
+              <span class="inline-flex rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">Pending</span>
+              {% elif item.status == 'APPROVED' %}
+              <span class="inline-flex rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900">Approved</span>
+              {% elif item.status == 'REJECTED' %}
+              <span class="inline-flex rounded border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">Rejected</span>
+              {% elif item.status == 'CANCELLED' %}
+              <span class="inline-flex rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">Cancelled</span>
+              {% else %}
+              <span class="inline-flex rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{{ item.status|replace('_', ' ')|title }}</span>
+              {% endif %}
+            </td>
+            <td class="min-w-40 px-4 py-3 text-slate-700">
+              {% if item.reviewed_by %}{{ item.reviewed_by.name }}{% else %}<span class="text-slate-400">&mdash;</span>{% endif %}
+              {% if item.reviewed_at %}<p class="mt-1 text-xs text-slate-500">{{ item.reviewed_at|wib }} WIB</p>{% endif %}
+            </td>
+            <td class="whitespace-nowrap px-4 py-3">
+              <div class="flex flex-col items-start gap-2">
+                <a href="/reservations/{{ item.id }}" class="font-medium text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">View</a>
+                {% if can_review and item.status == 'PENDING' and item.user_id != current_user_id %}
+                <form method="post" action="/reservations/{{ item.id }}/approve" class="inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="font-medium text-emerald-700 underline decoration-emerald-300 underline-offset-4 hover:text-emerald-900">Approve</button>
+                </form>
+                {% endif %}
+                {% if item.user_id == current_user_id and item.status == 'PENDING' %}
+                <form method="post" action="/reservations/{{ item.id }}/cancel" class="inline" onsubmit="return confirm('Cancel this reservation?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <button type="submit" class="font-medium text-red-700 underline decoration-red-300 underline-offset-4 hover:text-red-900">Cancel</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="mt-6 rounded-lg border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+    <h2 class="text-base font-semibold text-slate-900">{% if has_filters %}No reservations match these filters{% else %}No reservations yet{% endif %}</h2>
+    <p class="mt-2 text-sm text-slate-600">{% if has_filters %}Adjust or clear the selected filters.{% else %}Submit a booking request to reserve eligible equipment.{% endif %}</p>
+    {% if has_filters %}<a href="/reservations" class="mt-4 inline-block text-sm font-semibold text-brand-800 underline underline-offset-4">Clear filters</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

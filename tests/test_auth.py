@@ -26,6 +26,9 @@ from app.routers.auth import (
 VALID_SECRET_KEY = "LabTrack-test-auth-key-2026-11-10-abcdef"
 TEST_PASSWORD = "auth-test-password"
 CSRF_INPUT_PATTERN = re.compile(r'name="csrf_token" value="([^"]+)"')
+NAV_NAME_PATTERN = re.compile(rb'data-testid="nav-user-name">([^<]*)<')
+NAV_ROLE_PATTERN = re.compile(rb'data-testid="nav-user-role">([^<]*)<')
+NAV_CSRF_PATTERN = re.compile(rb"name='csrf_token' value=\"([^\"]+)\"")
 
 
 class ASGIClient:
@@ -146,8 +149,24 @@ class AuthenticationTests(unittest.TestCase):
             )
             return PlainTextResponse("seeded")
 
+        async def set_test_identity(request: Request):
+            form = await request.form()
+            request.session.clear()
+            raw_user_id = form.get("user_id")
+            if isinstance(raw_user_id, str):
+                try:
+                    request.session[AUTH_USER_SESSION_KEY] = int(raw_user_id)
+                except ValueError:
+                    request.session[AUTH_USER_SESSION_KEY] = raw_user_id
+            for key in ("role", "name"):
+                value = form.get(key)
+                if isinstance(value, str):
+                    request.session[key] = value
+            return PlainTextResponse("session set")
+
         self.app.add_api_route("/_test/session", inspect_session, methods=["GET"])
         self.app.add_api_route("/_test/seed-session", seed_old_session, methods=["GET"])
+        self.app.add_api_route("/_test/identity", set_test_identity, methods=["POST"])
         self.client = ASGIClient(self.app)
 
     def tearDown(self) -> None:
@@ -186,6 +205,29 @@ class AuthenticationTests(unittest.TestCase):
     def enable_demo_login(self, *, environment: str = "development") -> None:
         self.settings.DEMO_LOGIN_ENABLED = True
         self.settings.ENVIRONMENT = environment
+
+    def set_identity(
+        self,
+        user_id: int | str | None = None,
+        *,
+        role: str | None = None,
+        name: str | None = None,
+    ) -> None:
+        form: dict[str, str] = {}
+        if user_id is not None:
+            form["user_id"] = str(user_id)
+        if role is not None:
+            form["role"] = role
+        if name is not None:
+            form["name"] = name
+        self.fetch("POST", "/_test/identity", form)
+
+    def nav_identity(self, body: bytes) -> tuple[str, str] | None:
+        name_match = NAV_NAME_PATTERN.search(body)
+        role_match = NAV_ROLE_PATTERN.search(body)
+        if name_match is None or role_match is None:
+            return None
+        return name_match.group(1).decode(), role_match.group(1).decode()
 
     def test_demo_login_defaults_to_disabled_and_controls_are_hidden(self) -> None:
         self.assertFalse(Settings.model_fields["DEMO_LOGIN_ENABLED"].default)
@@ -508,6 +550,130 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(headers[b"location"], b"/login")
         self.assertEqual(set(logged_out_state), {"csrf_token"})
         self.assertNotEqual(logged_out_state["csrf_token"], logout_token)
+
+    def test_navigation_shows_database_identity_and_role_labels(self) -> None:
+        self.enable_demo_login()
+        cases = (
+            ("admin", "Demo ADMIN", "Admin"),
+            ("laboran", "Demo LAB_ASSISTANT", "Laboran"),
+            ("student", "Demo STUDENT", "Student"),
+            ("researcher", "Demo RESEARCHER", "Researcher"),
+        )
+        for account_key, expected_name, expected_role in cases:
+            with self.subTest(account=account_key):
+                login = self.post_demo_login(
+                    self.get_csrf_token(),
+                    account_key=account_key,
+                )
+                self.assertEqual(login[0], 303)
+
+                status, _, body = self.fetch("GET", "/")
+                self.assertEqual(status, 200)
+                self.assertEqual(
+                    self.nav_identity(body),
+                    (expected_name, expected_role),
+                )
+                self.assertIn(b'data-testid="nav-equipment-link"', body)
+                self.assertIn(b'data-testid="nav-reagents-link"', body)
+                self.assertIn(b'<form method="post" action="/logout"', body)
+
+    def test_navigation_identity_ignores_forged_session_claims(self) -> None:
+        student_id = self.demo_user_ids["student@ui.ac.id"]
+        admin_id = self.demo_user_ids["admin@ui.ac.id"]
+
+        self.set_identity(
+            student_id,
+            role=UserRole.ADMIN.value,
+            name="Forged Administrator",
+        )
+        status, _, body = self.fetch("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertEqual(self.nav_identity(body), ("Demo STUDENT", "Student"))
+        self.assertNotIn(b"Forged Administrator", body)
+
+        self.set_identity(
+            admin_id,
+            role=UserRole.STUDENT.value,
+            name="Forged Student",
+        )
+        status, _, body = self.fetch("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertEqual(self.nav_identity(body), ("Demo ADMIN", "Admin"))
+        self.assertNotIn(b"Forged Student", body)
+
+    def test_navigation_logout_posts_with_csrf_and_removes_controls(self) -> None:
+        self.enable_demo_login()
+        login = self.post_demo_login(
+            self.get_csrf_token(),
+            account_key="student",
+        )
+        self.assertEqual(login[0], 303)
+
+        status, _, body = self.fetch("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn(b'<form method="post" action="/logout"', body)
+        token_match = NAV_CSRF_PATTERN.search(body)
+        self.assertIsNotNone(token_match)
+        logout_token = token_match.group(1).decode()
+        self.assertEqual(logout_token, self.session_state()["csrf_token"])
+
+        status, headers, _ = self.fetch(
+            "POST",
+            "/logout",
+            {"csrf_token": logout_token},
+        )
+        self.assertEqual(status, 303)
+        self.assertEqual(headers[b"location"], b"/login")
+
+        status, _, body = self.fetch("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIsNone(self.nav_identity(body))
+        self.assertNotIn(b'data-testid="nav-logout-form"', body)
+        self.assertNotIn(b'data-testid="nav-equipment-link"', body)
+        self.assertNotIn(b'data-testid="nav-reagents-link"', body)
+        self.assertEqual(self.fetch("GET", "/equipment")[0], 401)
+        self.assertEqual(self.fetch("GET", "/reagents")[0], 401)
+
+    def test_unauthenticated_navigation_hides_authenticated_controls(self) -> None:
+        for path in ("/", "/login"):
+            with self.subTest(path=path):
+                status, _, body = self.fetch("GET", path)
+                self.assertEqual(status, 200)
+                self.assertIsNone(self.nav_identity(body))
+                self.assertNotIn(b'data-testid="nav-logout-form"', body)
+                self.assertNotIn(b'data-testid="nav-equipment-link"', body)
+                self.assertNotIn(b'data-testid="nav-reagents-link"', body)
+
+        self.assertEqual(self.fetch("GET", "/equipment")[0], 401)
+        self.assertEqual(self.fetch("GET", "/reagents")[0], 401)
+
+    def test_missing_malformed_stale_and_invalid_identity_hide_navigation(self) -> None:
+        cases = (
+            ("missing", None),
+            ("zero", 0),
+            ("negative", -1),
+            ("nonnumeric", "not-a-number"),
+            ("nonexistent", 999999),
+        )
+        for label, user_id in cases:
+            with self.subTest(identity=label):
+                self.set_identity(user_id)
+                status, _, body = self.fetch("GET", "/")
+                self.assertEqual(status, 200)
+                self.assertIsNone(self.nav_identity(body))
+                self.assertNotIn(b'data-testid="nav-logout-form"', body)
+                self.assertNotIn(b'data-testid="nav-equipment-link"', body)
+
+        student_id = self.demo_user_ids["student@ui.ac.id"]
+        with self.app.state.session_factory() as session:
+            user = session.get(User, student_id)
+            user.role = "UNKNOWN_ROLE"
+            session.commit()
+        self.set_identity(student_id)
+        status, _, body = self.fetch("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIsNone(self.nav_identity(body))
+        self.assertNotIn(b'data-testid="nav-logout-form"', body)
 
     def test_safe_next_path_acceptance_and_fallbacks(self) -> None:
         self.assertEqual(safe_next_path("/inventory?filter=available"), "/inventory?filter=available")

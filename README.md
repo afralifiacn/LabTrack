@@ -27,14 +27,15 @@ The initial prototype represents six laboratory units at the Faculty of Pharmacy
 
 ## Project Status
 
-Sprints 1 and 2 are complete. Sprint 3 — Core Inventory — has completed the read-only equipment and reagent catalogs plus Sprint 3C-1 database/migration foundation. Equipment and reagent management and UI integration remain planned.
+Sprints 1–4 and Phase 0 — Preview Polish are complete. Sprint 3 — Core Inventory — delivered the read-only equipment and reagent catalogs, database/migration foundation, inventory management services, and catalog management UI. Phase 0 completed the preview polish work for catalog filters, database-backed navigation identity, CSRF-protected logout, and status synchronization. Sprint 4 — Reservations — delivered booking submission and validation, WIB date/time input and display with UTC storage, role-scoped reservation visibility, the Laboran review queue with manual rejection, atomic approval with automatic rejection of overlapping pending reservations, and owner cancellation of pending reservations. Reservation authorization, CSRF, and concurrency behavior are covered by regression tests. Sprint 5 — Incident Management is the next planned feature.
 
 ## Implementation Roadmap
 
 - **Sprint 1: Project Foundation, Database Models & Cleanup, and Database Seeder** — complete (subdivisions 1A-1C).
 - **Sprint 2: Authentication & Authorization** — complete (internal subdivisions 2A-2D).
-- **Sprint 3: Core Inventory** — read-only catalogs complete (3A-3B); database/migration foundation complete (3C-1); equipment/reagent management and UI integration planned (3C-2 through 3C-4).
-- **Sprint 4: Reservations** — planned.
+- **Sprint 3: Core Inventory** — complete (3A, 3B, and 3C-1 through 3C-3).
+- **Phase 0 — Preview Polish** — complete: catalog filter normalization, shared database-backed navigation identity and logout, and status/documentation synchronization.
+- **Sprint 4: Reservations** — complete: booking submission and validation, WIB input/display with UTC storage, role-scoped visibility, Laboran review with manual rejection, atomic approval with automatic rejection of overlapping pending requests, owner cancellation, and authorization/CSRF/concurrency regression coverage.
 - **Sprint 5: Incident Management**, including repair/replacement proposals and approval workflows — planned.
 - **Sprint 6: Role Dashboards, Verification & Demo Polish** — scope defined in the technical plan.
 

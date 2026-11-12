@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}New reservation — {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <a href="/reservations" class="text-sm font-medium text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">&larr; Reservations</a>
+
+  <div class="mt-5 border-b border-slate-200 pb-5">
+    <p class="text-sm font-semibold text-brand-700">Equipment scheduling</p>
+    <h1 class="mt-1 text-2xl font-bold text-slate-900">New reservation</h1>
+    <p class="mt-2 text-sm text-slate-600">All times are Western Indonesian Time (WIB, UTC+7). The minimum duration is 30 minutes.</p>
+  </div>
+
+  {% if error %}
+  <div class="mt-5 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+    {{ error }}
+  </div>
+  {% endif %}
+
+  {% if equipment %}
+  <form method="post" action="/reservations" class="mt-6 space-y-5 rounded-lg border border-slate-200 bg-white p-5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div>
+      <label for="equipment_id" class="block text-sm font-medium text-slate-700">Equipment</label>
+      <select id="equipment_id" name="equipment_id" required
+              class="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+        <option value="">Select eligible equipment</option>
+        {% for item in equipment %}
+        <option value="{{ item.id }}" {% if form.equipment_id == item.id|string %}selected{% endif %}>
+          {{ item.name }} — {{ item.asset_code }} ({{ item.laboratory.name }})
+        </option>
+        {% endfor %}
+      </select>
+      {% if selected_equipment %}
+      <p class="mt-2 text-xs text-slate-500" data-testid="selected-equipment-summary">
+        {{ selected_equipment.name }} &middot; {{ selected_equipment.asset_code }} &middot; {{ selected_equipment.laboratory.name }} ({{ selected_equipment.laboratory.code }})
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+      <div>
+        <label for="start_time" class="block text-sm font-medium text-slate-700">Start time (WIB)</label>
+        <input id="start_time" name="start_time" type="datetime-local" required min="{{ min_start }}" value="{{ form.start_time }}"
+               class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+      </div>
+      <div>
+        <label for="end_time" class="block text-sm font-medium text-slate-700">End time (WIB)</label>
+        <input id="end_time" name="end_time" type="datetime-local" required min="{{ min_start }}" value="{{ form.end_time }}"
+               class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">
+      </div>
+    </div>
+
+    <div>
+      <label for="purpose" class="block text-sm font-medium text-slate-700">Purpose</label>
+      <textarea id="purpose" name="purpose" rows="5" required maxlength="2000"
+                class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20">{{ form.purpose }}</textarea>
+      <p class="mt-1 text-xs text-slate-500">Describe the planned work. Maximum 2,000 characters.</p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5">
+      <button type="submit" class="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">Submit reservation</button>
+      <a href="/reservations" class="text-sm font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-slate-900">Cancel</a>
+    </div>
+  </form>
+  {% else %}
+  <div class="mt-6 rounded-lg border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+    <h2 class="text-base font-semibold text-slate-900">No eligible equipment</h2>
+    <p class="mt-2 text-sm text-slate-600">There is no equipment available for reservation in your authorized laboratories right now.</p>
+    <a href="/equipment" class="mt-4 inline-block text-sm font-semibold text-brand-800 underline underline-offset-4">Browse equipment catalog</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

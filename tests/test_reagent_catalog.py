@@ -538,6 +538,82 @@ class ReagentCatalogTests(unittest.TestCase):
             name_order_body.index(b"Batch LOT-A-TODAY"),
         )
 
+    def test_blank_optional_filters_behave_as_absent(self) -> None:
+        blank_query = urlencode(
+            {
+                "search": "",
+                "laboratory_id": "",
+                "unit": "",
+                "stock_status": "",
+                "expiry_status": "",
+                "sort": "",
+                "archive_status": "",
+            }
+        )
+        status, _, body = self.request_as("admin", f"/reagents?{blank_query}")
+        self.assertEqual(status, 200)
+        for reagent in self.reagents.values():
+            self.assertIn(reagent.batch_number.encode(), body)
+        self.assertNotIn(b"LOT-A-ARCH", body)
+        self.assertNotIn(b"LOT-B-ARCH", body)
+        self.assertIn(b'value="expiry" selected', body)
+        self.assertIn(b'value="active" selected', body)
+
+        whitespace_query = urlencode(
+            {
+                "laboratory_id": " ",
+                "unit": " ",
+                "stock_status": " ",
+                "expiry_status": " ",
+                "sort": " ",
+                "archive_status": " ",
+            }
+        )
+        status, _, whitespace_body = self.request_as(
+            "admin",
+            f"/reagents?{whitespace_query}",
+        )
+        self.assertEqual(status, 200)
+        for reagent in self.reagents.values():
+            self.assertIn(reagent.batch_number.encode(), whitespace_body)
+        self.assertNotIn(b"LOT-A-ARCH", whitespace_body)
+        self.assertNotIn(b"LOT-B-ARCH", whitespace_body)
+        self.assertIn(b'value="expiry" selected', whitespace_body)
+        self.assertIn(b'value="active" selected', whitespace_body)
+
+    def test_blank_filters_keep_role_scope_and_archive_defaults(self) -> None:
+        blank_query = urlencode(
+            {
+                "laboratory_id": "",
+                "unit": "",
+                "stock_status": "",
+                "expiry_status": "",
+                "sort": "",
+                "archive_status": "",
+            }
+        )
+        status, _, laboran_body = self.request_as(
+            "laboran",
+            f"/reagents?{blank_query}",
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(b"LOT-A-TODAY", laboran_body)
+        self.assertNotIn(b"LOT-B-01", laboran_body)
+        self.assertNotIn(b"LOT-C-01", laboran_body)
+        self.assertNotIn(b"LOT-A-ARCH", laboran_body)
+        self.assertNotIn(b"Laboratory B", laboran_body)
+
+        for user_key in ("student", "researcher"):
+            with self.subTest(user=user_key):
+                status, _, body = self.request_as(
+                    user_key,
+                    f"/reagents?{blank_query}",
+                )
+                self.assertEqual(status, 200)
+                self.assertIn(b"LOT-A-TODAY", body)
+                self.assertNotIn(b"LOT-A-ARCH", body)
+                self.assertNotIn(b"LOT-B-ARCH", body)
+
     def test_invalid_filters_and_oversized_search_return_422(self) -> None:
         queries = (
             "laboratory_id=not-a-number",
@@ -546,6 +622,7 @@ class ReagentCatalogTests(unittest.TestCase):
             "stock_status=UNKNOWN",
             "expiry_status=UNKNOWN",
             "sort=quantity",
+            "archive_status=UNKNOWN",
             f"search={'x' * 101}",
         )
         for query in queries:
