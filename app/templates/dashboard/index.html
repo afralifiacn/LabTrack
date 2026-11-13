@@ -31,7 +31,11 @@
       </p>
 
       <div class="mt-6">
+        {% if signed_in %}
+        <a href="/" data-testid="landing-dashboard-link" class="inline-flex min-h-10 items-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-brand-800 shadow-sm hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-brand-800">Go to your dashboard</a>
+        {% else %}
         <a href="/login" data-testid="landing-login-link" class="inline-flex min-h-10 items-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-brand-800 shadow-sm hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-brand-800">Log in to open your dashboard</a>
+        {% endif %}
       </div>
 
       <div class="mt-6 flex flex-wrap gap-3">

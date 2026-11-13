@@ -257,6 +257,17 @@ class DashboardRouteTests(SeededAppTestCase):
         self.assertEqual(status, 200)
         self.assertIn(b'data-testid="landing-login-link"', body)
         self.assertNotIn(b'data-testid="dashboard-', body)
+        self.assertIn(b'data-testid="nav-landing-link"', body)
+
+    def test_signed_in_user_can_open_landing_page_from_menu(self) -> None:
+        self.login_as("student")
+        status, _, body = self.fetch("GET", "/")
+        self.assertIn(b'data-testid="nav-landing-link"', body)
+        status, _, body = self.fetch("GET", "/home")
+        self.assertEqual(status, 200)
+        self.assertIn(b'data-testid="landing-dashboard-link"', body)
+        self.assertNotIn(b'data-testid="landing-login-link"', body)
+        self.assertNotIn(b'data-testid="dashboard-', body)
 
     def test_each_role_gets_its_dashboard(self) -> None:
         cases = {

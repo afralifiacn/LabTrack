@@ -27,12 +27,9 @@ def _optional_user(request: Request, db: Session) -> tuple[User, UserRole] | Non
     return user, role
 
 
-@router.get("/", response_class=HTMLResponse)
-async def home(request: Request, db: Session = Depends(get_db)):
-    """Role-tailored dashboard for signed-in users; public landing otherwise."""
-    templates = request.app.state.templates
+def _base_context(request: Request) -> dict[str, object]:
     settings = request.app.state.settings
-    context = {
+    return {
         "project_name": settings.PROJECT_NAME,
         "project_title": settings.PROJECT_TITLE,
         "faculty_name": settings.FACULTY_NAME,
@@ -40,13 +37,32 @@ async def home(request: Request, db: Session = Depends(get_db)):
         "debug_mode": settings.DEBUG,
     }
 
+
+def _landing_response(request: Request, signed_in: bool) -> HTMLResponse:
+    context = _base_context(request)
+    context["signed_in"] = signed_in
+    return request.app.state.templates.TemplateResponse(
+        request=request,
+        name="dashboard/index.html",
+        context=context,
+    )
+
+
+@router.get("/home", response_class=HTMLResponse)
+async def landing(request: Request, db: Session = Depends(get_db)):
+    """Public landing page, reachable by everyone including signed-in users."""
+    return _landing_response(request, signed_in=_optional_user(request, db) is not None)
+
+
+@router.get("/", response_class=HTMLResponse)
+async def home(request: Request, db: Session = Depends(get_db)):
+    """Role-tailored dashboard for signed-in users; public landing otherwise."""
+    templates = request.app.state.templates
     identity = _optional_user(request, db)
     if identity is None:
-        return templates.TemplateResponse(
-            request=request,
-            name="dashboard/index.html",
-            context=context,
-        )
+        return _landing_response(request, signed_in=False)
+
+    context = _base_context(request)
 
     user, role = identity
     context.update(
