@@ -27,6 +27,11 @@ from app.services.authorization import (
     scope_equipment_query,
     scope_laboratory_query,
 )
+from app.services.incidents import (
+    build_incident_view,
+    is_internal_incident_viewer,
+    list_visible_incidents,
+)
 from app.services.inventory import (
     archive_equipment,
     create_equipment,
@@ -408,6 +413,23 @@ async def equipment_detail(
         current_user,
         Permission.MANAGE_INVENTORY,
     )
+    internal_incidents = is_internal_incident_viewer(current_user)
+    incident_history = (
+        [
+            build_incident_view(incident, internal=internal_incidents)
+            for incident in list_visible_incidents(
+                db,
+                current_user,
+                equipment_id=equipment.id,
+            )
+        ]
+        if has_user_permission(current_user, Permission.VIEW_INCIDENTS)
+        else []
+    )
+    can_report_incident = (
+        equipment.archived_at is None
+        and has_user_permission(current_user, Permission.REPORT_INCIDENT)
+    )
 
     return request.app.state.templates.TemplateResponse(
         request=request,
@@ -417,6 +439,9 @@ async def equipment_detail(
             "project_title": settings.PROJECT_TITLE,
             "equipment": equipment,
             "can_manage": can_manage,
+            "incident_history": incident_history,
+            "incident_history_is_internal": internal_incidents,
+            "can_report_incident": can_report_incident,
             "csrf_token": get_or_create_csrf_token(request.session)
             if can_manage
             else None,

@@ -1,0 +1,27 @@
+{% macro severity_badge(value) -%}
+{%- if value == 'CRITICAL' -%}
+<span class="inline-flex rounded border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800">Critical</span>
+{%- elif value == 'MODERATE' -%}
+<span class="inline-flex rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">Moderate</span>
+{%- elif value == 'MINOR' -%}
+<span class="inline-flex rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">Minor</span>
+{%- elif value -%}
+<span class="inline-flex rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{{ value|replace('_', ' ')|title }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro status_badge(value, testid=None) -%}
+{%- set classes = {
+  'REPORTED': 'border-amber-300 bg-amber-50 text-amber-900',
+  'UNDER_ASSESSMENT': 'border-sky-300 bg-sky-50 text-sky-900',
+  'PROPOSAL_SUBMITTED': 'border-violet-300 bg-violet-50 text-violet-900',
+  'REPAIR_IN_PROGRESS': 'border-orange-300 bg-orange-50 text-orange-900',
+  'RESOLVED': 'border-emerald-300 bg-emerald-50 text-emerald-900',
+  'CLOSED': 'border-emerald-300 bg-emerald-50 text-emerald-900',
+} -%}
+<span class="inline-flex rounded border px-2 py-0.5 text-xs font-semibold {{ classes.get(value, 'border-slate-300 bg-slate-100 text-slate-700') }}"{% if testid %} data-testid="{{ testid }}"{% endif %}>{{ value|replace('_', ' ')|title }}</span>
+{%- endmacro %}
+
+{% macro rupiah(value) -%}
+{%- if value is none -%}&mdash;{%- else -%}Rp {{ '{:,.2f}'.format(value) }}{%- endif -%}
+{%- endmacro %}

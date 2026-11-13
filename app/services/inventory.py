@@ -32,6 +32,7 @@ from app.services.inventory_audit import (
     record_inventory_audit,
     serialize_inventory_snapshot,
 )
+from app.services.incidents import evaluate_equipment_status
 
 
 class _UnsetType:
@@ -303,6 +304,17 @@ def update_equipment(
         if operational_status is not UNSET
         else None
     )
+
+    if cleaned_status is not None:
+        evaluation = evaluate_equipment_status(db, equipment)
+        if evaluation.is_constrained and cleaned_status != evaluation.derived_status:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Equipment operational status is controlled by open incidents, "
+                    "active repairs, or manual restriction."
+                ),
+            )
 
     if (
         cleaned_asset_code is not None

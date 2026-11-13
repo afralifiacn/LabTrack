@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "incidents/_macros.html" import severity_badge, status_badge %}
 
 {% block title %}{{ equipment.name }} — Equipment — {{ project_name }}{% endblock %}
 
@@ -64,5 +65,35 @@
       <dd class="mt-1 text-sm text-slate-900">{% if equipment.is_manually_restricted %}Restricted{% else %}Not restricted{% endif %}</dd>
     </div>
   </dl>
+
+  <div class="mt-8 border-t border-slate-200 pt-6" data-testid="equipment-incident-history">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 class="text-base font-semibold text-slate-900">Incident history</h2>
+        <p class="mt-1 text-sm text-slate-600">{% if incident_history_is_internal %}All incidents reported for this equipment, newest first.{% else %}Incidents you reported for this equipment, newest first.{% endif %}</p>
+      </div>
+      {% if can_report_incident %}
+      <a href="/incidents/new?equipment={{ equipment.id }}" data-testid="report-incident-cta" class="inline-flex min-h-10 items-center justify-center rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-600 focus:ring-offset-2">Report an incident</a>
+      {% endif %}
+    </div>
+    {% if incident_history %}
+    <ul class="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+      {% for item in incident_history %}
+      <li class="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between" data-testid="equipment-incident-row">
+        <div>
+          <a href="/incidents/{{ item.id }}" class="text-sm font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">Incident #{{ item.id }}</a>
+          <p class="text-xs text-slate-500">Occurred {{ item.incident_date|wib }} WIB{% if incident_history_is_internal and item.reporter_name %} &middot; reported by {{ item.reporter_name }}{% endif %}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          {{ severity_badge(item.verified_severity or item.initial_severity) }}
+          {{ status_badge(item.status) }}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-4 text-sm text-slate-500">No incidents to show.</p>
+    {% endif %}
+  </div>
 </section>
 {% endblock %}

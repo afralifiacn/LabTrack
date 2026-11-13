@@ -19,6 +19,7 @@ from app.core.timezone import format_wib
 from app.routers import auth
 from app.routers import dashboard
 from app.routers import equipment
+from app.routers import incidents
 from app.routers import reagents
 from app.routers import reservations
 
@@ -88,4 +89,5 @@ def create_app(settings: Settings, database_engine: Engine) -> FastAPI:
     app.include_router(equipment.router)
     app.include_router(reagents.router)
     app.include_router(reservations.router)
+    app.include_router(incidents.router)
     return app

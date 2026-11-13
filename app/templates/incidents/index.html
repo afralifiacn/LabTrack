@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "incidents/_macros.html" import severity_badge, status_badge %}
+
+{% block title %}Incidents — {{ project_name }}{% endblock %}
+
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p class="text-sm font-semibold text-brand-700">Equipment safety</p>
+      <h1 class="mt-1 text-2xl font-bold text-slate-900">Incidents</h1>
+      {% if is_internal %}
+      <p class="mt-2 text-sm text-slate-600">Equipment incidents in your laboratory scope, newest reports first.</p>
+      {% else %}
+      <p class="mt-2 text-sm text-slate-600">Track the incidents you reported. Reporting is blame-free.</p>
+      {% endif %}
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+      <p class="text-sm text-slate-500">{{ incidents|length }} result{% if incidents|length != 1 %}s{% endif %}</p>
+      {% if can_report %}
+      <a href="/incidents/new" data-testid="report-incident-link" class="inline-flex min-h-10 items-center justify-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">Report an incident</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if incidents %}
+  <div class="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+          <tr>
+            <th scope="col" class="px-4 py-3">Incident</th>
+            <th scope="col" class="px-4 py-3">Occurred (WIB)</th>
+            <th scope="col" class="px-4 py-3">Severity</th>
+            <th scope="col" class="px-4 py-3">Status</th>
+            {% if is_internal %}<th scope="col" class="px-4 py-3">Reporter</th>{% endif %}
+            <th scope="col" class="px-4 py-3">Reported (WIB)</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for item in incidents %}
+          <tr class="align-top hover:bg-slate-50" data-testid="incident-row">
+            <td class="min-w-52 px-4 py-3">
+              <a href="/incidents/{{ item.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">#{{ item.id }} — {{ item.equipment_name }}</a>
+              <p class="mt-1 text-xs text-slate-500">{{ item.equipment_asset_code }} &middot; {{ item.laboratory_name }}</p>
+            </td>
+            <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ item.incident_date|wib }}</td>
+            <td class="whitespace-nowrap px-4 py-3">
+              {{ severity_badge(item.verified_severity or item.initial_severity) }}
+            </td>
+            <td class="whitespace-nowrap px-4 py-3">{{ status_badge(item.status) }}</td>
+            {% if is_internal %}<td class="min-w-32 px-4 py-3 text-slate-700">{{ item.reporter_name or '' }}</td>{% endif %}
+            <td class="whitespace-nowrap px-4 py-3 text-slate-700">{{ item.created_at|wib }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="mt-6 rounded-lg border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+    <h2 class="text-base font-semibold text-slate-900">No incidents yet</h2>
+    <p class="mt-2 text-sm text-slate-600">{% if is_internal %}No equipment incidents have been reported in your laboratory scope.{% else %}You have not reported any equipment incidents.{% endif %}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
