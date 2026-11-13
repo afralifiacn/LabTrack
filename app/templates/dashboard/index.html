@@ -37,64 +37,6 @@
         <a href="/login" data-testid="landing-login-link" class="inline-flex min-h-10 items-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-brand-800 shadow-sm hover:bg-brand-50 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-brand-800">Log in to open your dashboard</a>
         {% endif %}
       </div>
-
-      <div class="mt-6 flex flex-wrap gap-3">
-        <div class="flex items-center space-x-2 text-xs text-brand-200 bg-brand-900/60 px-3 py-1.5 rounded-lg border border-brand-700/50">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span>FastAPI + Uvicorn Running</span>
-        </div>
-        <div class="flex items-center space-x-2 text-xs text-brand-200 bg-brand-900/60 px-3 py-1.5 rounded-lg border border-brand-700/50">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span>SQLite Engine Configured</span>
-        </div>
-        <div class="flex items-center space-x-2 text-xs text-brand-200 bg-brand-900/60 px-3 py-1.5 rounded-lg border border-brand-700/50">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span>Jinja2 SSR + Tailwind Active</span>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Interactive Alpine.js Status Check Component -->
-  <div x-data="{ openTech: true }" class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 mb-10">
-    <div class="flex items-center justify-between cursor-pointer" @click="openTech = !openTech">
-      <div class="flex items-center space-x-3">
-        <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-          </svg>
-        </div>
-        <div>
-          <h2 class="text-lg font-bold text-slate-900">Application Stack & Environment Status</h2>
-          <p class="text-xs text-slate-500">Alpine.js interactivity test & system configuration</p>
-        </div>
-      </div>
-      <button type="button" class="text-slate-400 hover:text-slate-600 text-xs font-semibold px-2.5 py-1 rounded-md bg-slate-50 border border-slate-200">
-        <span x-text="openTech ? 'Collapse Details' : 'Expand Details'"></span>
-      </button>
-    </div>
-
-    <div x-show="openTech" x-transition class="mt-6 pt-6 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200/80">
-        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Framework</p>
-        <p class="text-sm font-bold text-slate-800 mt-1">FastAPI (Python 3)</p>
-        <p class="text-xs text-slate-500 mt-0.5">High-speed async backend</p>
-      </div>
-      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200/80">
-        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Database</p>
-        <p class="text-sm font-bold text-slate-800 mt-1">SQLite + SQLAlchemy 2.0</p>
-        <p class="text-xs text-slate-500 mt-0.5">File-based persistence</p>
-      </div>
-      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200/80">
-        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Templates & UI</p>
-        <p class="text-sm font-bold text-slate-800 mt-1">Jinja2 + Tailwind CDN</p>
-        <p class="text-xs text-slate-500 mt-0.5">Server-side rendering</p>
-      </div>
-      <div class="p-4 rounded-lg bg-slate-50 border border-slate-200/80">
-        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Environment</p>
-        <p class="text-sm font-bold text-brand-700 mt-1 uppercase">{{ environment }}</p>
-        <p class="text-xs text-slate-500 mt-0.5">Debug: {{ debug_mode }}</p>
-      </div>
     </div>
   </div>
 

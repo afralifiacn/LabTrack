@@ -33,8 +33,6 @@ def _base_context(request: Request) -> dict[str, object]:
         "project_name": settings.PROJECT_NAME,
         "project_title": settings.PROJECT_TITLE,
         "faculty_name": settings.FACULTY_NAME,
-        "environment": settings.ENVIRONMENT,
-        "debug_mode": settings.DEBUG,
     }
 
 
