@@ -47,6 +47,74 @@ Sprints 1–6 and Phase 0 — Preview Polish are complete. Sprint 3 — Core Inv
 - Development environment: Google Antigravity
 - Source code repository: GitHub
 
+## Quick Start (Run Locally)
+
+These steps take a fresh clone to a running, seeded demo on your own computer. You need **Python 3.11+** and **Git**.
+
+### 1. Clone and install
+
+```sh
+git clone https://github.com/afralifiacn/LabTrack.git
+cd LabTrack
+python3 -m venv .venv
+```
+
+Activate the virtual environment and install dependencies:
+
+| macOS / Linux | Windows (PowerShell) |
+| --- | --- |
+| `source .venv/bin/activate` | `.venv\Scripts\Activate.ps1` |
+
+```sh
+pip install -r requirements.txt
+```
+
+### 2. Create your `.env`
+
+Copy the example file (`cp .env.example .env` on macOS/Linux, `copy .env.example .env` on Windows), then edit these lines in `.env`:
+
+```ini
+DATABASE_URL="sqlite:///./labtrack-demo.db"
+SECRET_KEY="<paste a random key here>"
+LOCAL_HTTP_DEVELOPMENT=true
+DEMO_LOGIN_ENABLED=true
+```
+
+Generate the random key with:
+
+```sh
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+- `SECRET_KEY` must be your own random value; the placeholder in `.env.example` is rejected on startup.
+- `LOCAL_HTTP_DEVELOPMENT=true` lets the login session work over plain `http://127.0.0.1` (keep `ENVIRONMENT="development"` and `HOST="127.0.0.1"`).
+- `DEMO_LOGIN_ENABLED=true` adds one-click demo account buttons to the login page.
+
+### 3. Seed the demo database
+
+Choose any password for the demo accounts and pass it through the `LABTRACK_DEMO_PASSWORD` environment variable:
+
+| macOS / Linux | Windows (PowerShell) |
+| --- | --- |
+| `LABTRACK_DEMO_PASSWORD='choose-a-password' python seed_data.py --database-url 'sqlite:///./labtrack-demo.db'` | `$env:LABTRACK_DEMO_PASSWORD='choose-a-password'; python seed_data.py --database-url 'sqlite:///./labtrack-demo.db'` |
+
+### 4. Run the app
+
+```sh
+python main.py
+```
+
+Open <http://127.0.0.1:8000> and sign in, either with the **Demo Login** buttons or with one of these accounts and the password you chose in step 3:
+
+| Role | Email |
+| --- | --- |
+| Administrator | `admin@ui.ac.id` |
+| Laboratory Assistant (Laboran) | `laboran@ui.ac.id` |
+| Student | `student@ui.ac.id` |
+| Researcher | `researcher@ui.ac.id` |
+
+Stop the server with `Ctrl+C`. To run the automated tests: `pip install pytest` then `python -m pytest`.
+
 ## Demo Database
 
 The demo seeder requires an explicit SQLite URL and the `LABTRACK_DEMO_PASSWORD` environment variable. Set the password in the process environment; do not pass it as a command-line argument or commit it. Reagent expiry examples use a fixed dataset reference date so reruns remain deterministic. For example, from the project root:
