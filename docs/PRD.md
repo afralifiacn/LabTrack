@@ -1,8 +1,8 @@
 # LabTrack — Product Requirements Document (PRD)
 
-**Version:** 1.0  
-**Date:** November 10, 2026  
-**Status:** Approved for Implementation  
+**Version:** 1.1  
+**Date:** November 13, 2026  
+**Status:** MVP Feature-Complete (Sprints 1–6 delivered; see Section 12)  
 **Project Type:** Individual Pharmacy AI Project  
 **Application Type:** Web Application (Unified Python / FastAPI / Jinja2 / SQLite)  
 **Target Institution:** Faculty of Pharmacy, Universitas Indonesia (FFUI)  
@@ -141,21 +141,29 @@ Each laboratory maintains its own inventory of equipment assets, reagent batches
   - The Laboratory Assistant inspects the equipment, diagnoses technical findings, verifies severity (`MINOR`, `MODERATE`, `CRITICAL`), and can manually toggle `is_manually_restricted` or set operational status.
   - The Laboran assigns an independent technical responsibility verdict (`NORMAL_WEAR_AND_TEAR`, `MANUFACTURER_DEFECT`, `OPERATIONAL_ACCIDENT`, `USER_NEGLIGENCE`, `UNRESOLVED`). `responsible_party_id` remains `NULL` unless verified negligence is established.
 - **Incident Audit Timeline**: All status transitions, restrictions, and assessments are recorded in `incident_logs`.
+- **Reporter Visibility**: Students and Researchers see only the incidents they reported, with the current status and a reporter-safe timeline. Responsibility verdicts, responsibility notes, reporter identities of other users, and repair proposals remain internal to Laboratory Assistants and Administrators.
+- **Equipment Status Precedence**: Equipment status is derived from all open incidents on the asset, not only the latest one: an approved active repair yields `UNDER_MAINTENANCE`; otherwise any open `CRITICAL` incident (by verified severity when assessed) or a manual restriction yields `OUT_OF_SERVICE`; otherwise any open incident yields `NEEDS_INSPECTION`; otherwise `AVAILABLE`.
 
 ### FR-07: Equipment Repair and Replacement Tracking
 - Equipment incidents with damage can have proposed resolutions drafted by the Laboratory Assistant: Internal Repair, Vendor Service, or Full Equipment Replacement.
 - The proposal records estimated cost (IDR), justification, and a proposed funding source (`LAB_BUDGET`, `FACULTY_BUDGET`, `EQUIPMENT_WARRANTY`, `INDIVIDUAL_RESTITUTION`).
 - **Simulated Administrative Approval**:
   - Authorized Administrators review pending proposals, recording approval or rejection decisions, final approved cost caps, and confirmed funding sources independently of the Laboran's draft.
-  - Approved proposals transition equipment status to `UNDER_MAINTENANCE`.
-  - When repairs are verified complete, the Laboran marks the incident as `RESOLVED`/`CLOSED`, restoring equipment operational status to `AVAILABLE`.
+  - Approved proposals transition equipment status to `UNDER_MAINTENANCE` and the incident to `REPAIR_IN_PROGRESS`.
+  - Rejected proposals require a written reason, preserve the Laboran's draft, and return the incident to `UNDER_ASSESSMENT`; the equipment keeps its restrictive status so the Laboran can submit a revised proposal.
+  - An incident has at most one pending proposal at a time.
+  - When repairs are verified complete, the Laboran records the final physical condition (`EXCELLENT`, `GOOD`, or `FAIR`) and closes the incident (`CLOSED`). Equipment returns to `AVAILABLE` unless another open incident, approved repair, or manual restriction still applies.
 
 ### FR-08: Dashboard and Administration
-- Role-tailored dashboards display relevant operational metrics:
-  - **Administrator**: University-wide inventory summary, pending funding proposals, critical incidents across all 6 laboratories.
-  - **Laboratory Assistant**: Assigned laboratory metrics, pending reservation queue, active equipment alerts, reagents near expiry or low in stock.
-  - **Student / Researcher**: Upcoming approved reservations, pending booking statuses, reported incident resolution updates.
-- **Administrative Demo Reset Utility**: Administrators can reset only disposable demonstration or test data to its initial seed state via `POST /admin/reset-demo-data`. The action requires explicit confirmation via a confirmation modal to prevent accidental data erasure. It is not intended for real operational records; ordinary operational records must be retained, archived, or deactivated rather than hard-deleted.
+- Role-tailored dashboards are shown at `/` after sign-in; anonymous visitors see the public landing page. Dashboards are read-only, reuse the same server-side scopes as the list pages, and exclude archived inventory:
+  - **Administrator**: Faculty-wide equipment totals (available, needs inspection, out of service/under maintenance), reagent alert totals (low stock, expiring within 30 days, expired), a per-laboratory summary of all 6 laboratories, pending funding proposals (oldest first), and open `CRITICAL` incidents across all laboratories.
+  - **Laboratory Assistant**: The same summary limited to assigned laboratories, the pending reservation review queue, equipment that is not `AVAILABLE` or is manually restricted, reagents that are low in stock or expiring/expired, and incidents awaiting assessment.
+  - **Student / Researcher**: Their own upcoming approved reservations (including in-progress bookings), pending booking requests, and their reported incidents with the latest reporter-safe update.
+- **Administrative Demo Reset Utility**: Administrators can reset only disposable demonstration or test data to its initial seed state via `POST /admin/reset-demo-data`. The action requires explicit confirmation via a confirmation modal in which the Administrator types `RESET`, plus a valid CSRF token. It is not intended for real operational records; ordinary operational records must be retained, archived, or deactivated rather than hard-deleted. The reset is refused unless all of the following hold:
+  - `DEMO_RESET_ENABLED=true` (disabled by default) and `ENVIRONMENT` is `development` or `demo`;
+  - the database is SQLite and is not the protected `labtrack.db` file;
+  - all four seeded demo accounts exist with their expected roles.
+- The reset runs in a single `BEGIN IMMEDIATE` transaction: all reservations, incidents, incident logs, proposals, inventory audit history, and non-seed users and laboratories are removed; the seeded laboratories, Laboran assignments, equipment, and reagent batches are restored; and the four demo accounts keep their IDs and passwords so the Administrator remains signed in. Any failure rolls back the entire reset, and inventory audit immutability is enforced again afterwards.
 
 ---
 
@@ -249,6 +257,30 @@ The MVP will be considered fully functional when:
 - QR code asset scanning for quick check-ins.
 - Cross-laboratory equipment borrowing and transfer workflows.
 - Formal procurement and financial approval integration.
+- User and laboratory-assignment management screens (FR-01/FR-02 administration is currently performed through seeded records).
+
+---
+
+## 12. Delivery Status
+
+| Sprint | Scope | Status |
+|---|---|---|
+| Sprint 1 | Project foundation, database models, demo seeder | Complete |
+| Sprint 2 | Authentication, demo login, role-based authorization | Complete |
+| Sprint 3 | Equipment and reagent catalogs, inventory management, migrations | Complete |
+| Phase 0 | Preview polish (filters, navigation identity, logout) | Complete |
+| Sprint 4 | Reservations with atomic approval and Option A auto-rejection (FR-05) | Complete |
+| Sprint 5 | Blame-free incidents, assessment, repair proposals, Admin approval, completion (FR-06, FR-07) | Complete |
+| Sprint 6 | Role dashboards, Admin demo reset, end-to-end verification (FR-08) | Complete |
+
+**Acceptance criteria coverage:** criteria 1 and 3–10 in Section 10 are exercised by the automated test suite. Criterion 2 is met for viewing all six laboratories and for the confirmed demo reset; editing laboratory records is a known gap (below). Coverage includes an end-to-end HTTP walkthrough of the reservation → incident → proposal → approval → completion lifecycle (`tests/test_end_to_end.py`).
+
+**Known gaps relative to this PRD:** dedicated screens for managing users, laboratory records, and Laboran assignments (FR-01, FR-02) are not implemented; these records are maintained through the seeder. Laboratory profiles are visible through the catalog filters and dashboards.
+
+### Change Log
+
+- **1.1 (November 13, 2026):** Recorded Sprint 5 behaviour (status precedence, reporter visibility, proposal rejection and completion rules) and Sprint 6 delivery (dashboard contents, demo reset safety gates and transaction semantics). Added delivery status.
+- **1.0 (November 10, 2026):** Approved for implementation.
 
 ---
 *End of Product Requirements Document.*

@@ -41,7 +41,7 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex justify-between h-16 items-center">
         <!-- Logo & Title -->
-        <div class="flex items-center space-x-3">
+        <a href="/" class="flex items-center space-x-3 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2" data-testid="nav-home-link">
           <div class="w-10 h-10 rounded-lg bg-brand-700 flex items-center justify-center text-white font-bold text-xl shadow-md">
             LT
           </div>
@@ -49,16 +49,19 @@
             <div class="flex items-center space-x-2">
               <span class="text-xl font-bold tracking-tight text-slate-900">LabTrack</span>
               <span class="hidden sm:inline-flex text-xs font-semibold px-2 py-0.5 rounded-full bg-brand-100 text-brand-800 border border-brand-200">
-                Phase 0
+                MVP
               </span>
             </div>
             <p class="text-xs text-slate-500 hidden sm:block">Fakultas Farmasi, Universitas Indonesia</p>
           </div>
-        </div>
+        </a>
 
         <!-- Top Right Navigation / Status -->
         <div class="flex items-center space-x-2 text-sm">
           {% if nav_user %}
+          <a href="/" data-testid="nav-dashboard-link" class="font-medium text-slate-600 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2 rounded-sm">
+            Dashboard
+          </a>
           <a href="/equipment" data-testid="nav-equipment-link" class="font-medium text-slate-600 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2 rounded-sm">
             Equipment
           </a>
@@ -88,10 +91,6 @@
             Log in
           </a>
           {% endif %}
-          <div class="hidden md:flex items-center space-x-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span class="text-xs font-medium">Preview Polish</span>
-          </div>
         </div>
       </div>
     </div>

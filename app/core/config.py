@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
     DEMO_LOGIN_ENABLED: bool = False
+    DEMO_RESET_ENABLED: bool = False
 
     SECRET_KEY: str | None = None
     LOCAL_HTTP_DEVELOPMENT: bool = False
@@ -36,12 +37,17 @@ class Settings(BaseSettings):
     PORT: int = 8000
 
     @property
+    def demo_environment(self) -> bool:
+        return self.ENVIRONMENT.strip().casefold() in {"development", "demo"}
+
+    @property
     def demo_login_permitted(self) -> bool:
-        normalized_environment = self.ENVIRONMENT.strip().casefold()
-        return self.DEMO_LOGIN_ENABLED and normalized_environment in {
-            "development",
-            "demo",
-        }
+        return self.DEMO_LOGIN_ENABLED and self.demo_environment
+
+    @property
+    def demo_reset_flag_permitted(self) -> bool:
+        """Configuration gate only; the database target is checked separately."""
+        return self.DEMO_RESET_ENABLED and self.demo_environment
 
     model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / ".env"),

@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% from "incidents/_macros.html" import severity_badge, status_badge, rupiah %}
+
+{% block title %}Dashboard — {{ project_name }}{% endblock %}
+
+{% macro stat(label, value, testid, href=None, tone='slate', note=None) -%}
+{%- set tones = {
+  'slate': 'border-slate-200 bg-white',
+  'red': 'border-red-200 bg-red-50',
+  'amber': 'border-amber-200 bg-amber-50',
+  'emerald': 'border-emerald-200 bg-emerald-50',
+} -%}
+<div class="rounded-lg border p-4 {{ tones.get(tone, tones['slate']) }}" data-testid="{{ testid }}">
+  <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ label }}</p>
+  <p class="mt-1 text-2xl font-bold text-slate-900" data-testid="{{ testid }}-value">{{ value }}</p>
+  {% if note %}<p class="mt-0.5 text-xs text-slate-600">{{ note }}</p>{% endif %}
+  {% if href %}<a href="{{ href }}" class="mt-2 inline-block text-xs font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">View</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro panel_header(title, count=None, href=None, link_label='View all') -%}
+<div class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+  <h2 class="text-sm font-bold text-slate-900">{{ title }}{% if count is not none %} <span class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{{ count }}</span>{% endif %}</h2>
+  {% if href %}<a href="{{ href }}" class="text-xs font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">{{ link_label }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro empty(message) -%}
+<p class="px-4 py-6 text-center text-sm text-slate-500">{{ message }}</p>
+{%- endmacro %}
+
+{% macro equipment_status_badge(value, restricted=False) -%}
+{%- set classes = {
+  'AVAILABLE': 'border-emerald-300 bg-emerald-50 text-emerald-900',
+  'NEEDS_INSPECTION': 'border-amber-300 bg-amber-50 text-amber-900',
+  'OUT_OF_SERVICE': 'border-red-300 bg-red-50 text-red-800',
+  'UNDER_MAINTENANCE': 'border-orange-300 bg-orange-50 text-orange-900',
+} -%}
+<span class="inline-flex rounded border px-2 py-0.5 text-xs font-semibold {{ classes.get(value, 'border-slate-300 bg-slate-100 text-slate-700') }}">{{ value|replace('_', ' ')|title }}</span>
+{%- if restricted %} <span class="inline-flex rounded border border-red-300 bg-white px-2 py-0.5 text-xs font-semibold text-red-800">Restricted</span>{% endif -%}
+{%- endmacro %}
+
+{% macro lab_table(laboratories) -%}
+<div class="overflow-x-auto">
+  <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+    <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+      <tr>
+        <th scope="col" class="px-4 py-3">Laboratory</th>
+        <th scope="col" class="px-4 py-3 text-right">Equipment</th>
+        <th scope="col" class="px-4 py-3 text-right">Available</th>
+        <th scope="col" class="px-4 py-3 text-right">Inspection</th>
+        <th scope="col" class="px-4 py-3 text-right">Unavailable</th>
+        <th scope="col" class="px-4 py-3 text-right">Reagents</th>
+        <th scope="col" class="px-4 py-3 text-right">Reagent alerts</th>
+        <th scope="col" class="px-4 py-3 text-right">Open incidents</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      {% for lab in laboratories %}
+      <tr data-testid="lab-summary-row" data-lab-code="{{ lab.code }}">
+        <td class="min-w-56 px-4 py-3">
+          <p class="font-semibold text-slate-800">{{ lab.name }}</p>
+          <p class="text-xs text-slate-500">{{ lab.code }}</p>
+        </td>
+        <td class="px-4 py-3 text-right text-slate-700">{{ lab.equipment.total }}</td>
+        <td class="px-4 py-3 text-right text-slate-700">{{ lab.equipment.available }}</td>
+        <td class="px-4 py-3 text-right {% if lab.equipment.needs_inspection %}font-semibold text-amber-800{% else %}text-slate-700{% endif %}">{{ lab.equipment.needs_inspection }}</td>
+        <td class="px-4 py-3 text-right {% if lab.equipment.unavailable %}font-semibold text-red-800{% else %}text-slate-700{% endif %}">{{ lab.equipment.unavailable }}</td>
+        <td class="px-4 py-3 text-right text-slate-700">{{ lab.reagents.total }}</td>
+        <td class="px-4 py-3 text-right {% if lab.reagents.alerts %}font-semibold text-amber-800{% else %}text-slate-700{% endif %}">{{ lab.reagents.alerts }}</td>
+        <td class="px-4 py-3 text-right {% if lab.open_incidents %}font-semibold text-red-800{% else %}text-slate-700{% endif %}">{{ lab.open_incidents }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endmacro %}
+
+{% block content %}
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" data-testid="dashboard-{{ dashboard.kind }}">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p class="text-sm font-semibold text-brand-700">{{ role_label }} dashboard</p>
+      <h1 class="mt-1 text-2xl font-bold text-slate-900">Welcome, {{ user_name }}</h1>
+      <p class="mt-2 text-sm text-slate-600">
+        {% if dashboard.kind == 'admin' %}Faculty-wide inventory, pending funding decisions, and critical incidents across all laboratories.
+        {% elif dashboard.kind == 'laboran' %}Operational status for your assigned laboratories.
+        {% else %}Your bookings and the incidents you reported.{% endif %}
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {% if can_create_reservation %}
+      <a href="/reservations/new" class="inline-flex min-h-10 items-center rounded-md bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">New reservation</a>
+      {% endif %}
+      {% if can_report_incident %}
+      <a href="/incidents/new" class="inline-flex min-h-10 items-center rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2">Report an incident</a>
+      {% endif %}
+      {% if can_reset_demo %}
+      <a href="/admin/reset-demo-data" data-testid="dashboard-reset-link" class="inline-flex min-h-10 items-center rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-700 focus:ring-offset-2">Demo reset</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if dashboard.kind == 'admin' %}
+  <div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    {{ stat('Equipment assets', dashboard.equipment.total, 'stat-equipment-total', '/equipment', note=dashboard.equipment.available ~ ' available') }}
+    {{ stat('Unavailable equipment', dashboard.equipment.unavailable, 'stat-equipment-unavailable', '/equipment', 'red' if dashboard.equipment.unavailable else 'slate', note=dashboard.equipment.needs_inspection ~ ' need inspection') }}
+    {{ stat('Reagent alerts', dashboard.reagents.alerts, 'stat-reagent-alerts', '/reagents', 'amber' if dashboard.reagents.alerts else 'slate', note=dashboard.reagents.low_stock ~ ' low · ' ~ dashboard.reagents.expiring ~ ' expiring · ' ~ dashboard.reagents.expired ~ ' expired') }}
+    {{ stat('Pending proposals', dashboard.pending_proposal_count, 'stat-pending-proposals', None, 'amber' if dashboard.pending_proposal_count else 'slate', note=dashboard.open_incidents ~ ' open incidents') }}
+  </div>
+
+  <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="rounded-lg border border-slate-200 bg-white" data-testid="panel-pending-proposals">
+      {{ panel_header('Pending funding proposals', dashboard.pending_proposal_count) }}
+      {% if dashboard.pending_proposals %}
+      <ul class="divide-y divide-slate-100">
+        {% for proposal in dashboard.pending_proposals %}
+        <li class="px-4 py-3 text-sm" data-testid="pending-proposal-item">
+          <a href="/incidents/{{ proposal.incident_id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">Incident #{{ proposal.incident_id }} — {{ proposal.incident.equipment.name }}</a>
+          <p class="mt-1 text-xs text-slate-500">{{ proposal.incident.equipment.asset_code }} &middot; {{ proposal.incident.equipment.laboratory.code }}</p>
+          <p class="mt-1 text-xs text-slate-700">{{ proposal.proposed_resolution_type|replace('_', ' ')|title }} &middot; {{ rupiah(proposal.proposed_estimated_cost) }} &middot; {{ proposal.proposed_funding_source|replace('_', ' ')|title }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty('No proposals are waiting for a decision.') }}{% endif %}
+    </div>
+
+    <div class="rounded-lg border border-slate-200 bg-white" data-testid="panel-critical-incidents">
+      {{ panel_header('Open critical incidents', dashboard.critical_incident_count, '/incidents') }}
+      {% if dashboard.critical_incidents %}
+      <ul class="divide-y divide-slate-100">
+        {% for incident in dashboard.critical_incidents %}
+        <li class="flex items-start justify-between gap-3 px-4 py-3 text-sm" data-testid="critical-incident-item">
+          <div>
+            <a href="/incidents/{{ incident.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">#{{ incident.id }} — {{ incident.equipment.name }}</a>
+            <p class="mt-1 text-xs text-slate-500">{{ incident.equipment.asset_code }} &middot; {{ incident.equipment.laboratory.code }} &middot; reported {{ incident.created_at|wib }} WIB</p>
+          </div>
+          {{ status_badge(incident.status) }}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty('No open critical incidents.') }}{% endif %}
+    </div>
+  </div>
+
+  <div class="mt-6 rounded-lg border border-slate-200 bg-white" data-testid="panel-laboratories">
+    {{ panel_header('Laboratory summary', dashboard.laboratories|length) }}
+    {{ lab_table(dashboard.laboratories) }}
+  </div>
+
+  {% elif dashboard.kind == 'laboran' %}
+  <div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    {{ stat('Pending reservations', dashboard.pending_reservation_count, 'stat-pending-reservations', '/reservations?status=PENDING', 'amber' if dashboard.pending_reservation_count else 'slate') }}
+    {{ stat('Equipment alerts', dashboard.equipment_alert_count, 'stat-equipment-alerts', '/equipment', 'red' if dashboard.equipment.unavailable else ('amber' if dashboard.equipment_alert_count else 'slate'), note=dashboard.equipment.available ~ ' of ' ~ dashboard.equipment.total ~ ' available') }}
+    {{ stat('Reagent alerts', dashboard.reagent_alert_count, 'stat-reagent-alerts', '/reagents', 'amber' if dashboard.reagent_alert_count else 'slate', note=dashboard.reagents.low_stock ~ ' low · ' ~ dashboard.reagents.expiring ~ ' expiring · ' ~ dashboard.reagents.expired ~ ' expired') }}
+    {{ stat('Open incidents', dashboard.open_incidents, 'stat-open-incidents', '/incidents', 'red' if dashboard.open_incidents else 'slate') }}
+  </div>
+
+  <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="rounded-lg border border-slate-200 bg-white" data-testid="panel-pending-reservations">
+      {{ panel_header('Reservation review queue', dashboard.pending_reservation_count, '/reservations?status=PENDING') }}
+      {% if dashboard.pending_reservations %}
+      <ul class="divide-y divide-slate-100">
+        {% for reservation in dashboard.pending_reservations %}
+        <li class="px-4 py-3 text-sm" data-testid="pending-reservation-item">
+          <a href="/reservations/{{ reservation.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">{{ reservation.equipment.name }}</a>
+          <p class="mt-1 text-xs text-slate-500">{{ reservation.equipment.asset_code }} &middot; {{ reservation.user.name }}</p>
+          <p class="mt-1 text-xs text-slate-700">{{ reservation.start_time|wib }} – {{ reservation.end_time|wib('%H:%M') }} WIB</p>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty('No reservations are waiting for review.') }}{% endif %}
+    </div>
+
+    <div class="rounded-lg border border-slate-200 bg-white" data-testid="panel-attention-incidents">
+      {{ panel_header('Incidents awaiting assessment', None, '/incidents') }}
+      {% if dashboard.attention_incidents %}
+      <ul class="divide-y divide-slate-100">
+        {% for incident in dashboard.attention_incidents %}
+        <li class="flex items-start justify-between gap-3 px-4 py-3 text-sm" data-testid="attention-incident-item">
+          <div>
+            <a href="/incidents/{{ incident.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">#{{ incident.id }} — {{ incident.equipment.name }}</a>
+            <p class="mt-1 text-xs text-slate-500">{{ incident.equipment.asset_code }} &middot; reported {{ incident.created_at|wib }} WIB</p>
+          </div>
+          <div class="flex shrink-0 flex-col items-end gap-1">
+            {{ severity_badge(incident.verified_severity or incident.initial_severity) }}
+            {{ status_badge(incident.status) }}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty('No incidents are waiting for assessment.') }}{% endif %}
+    </div>
+
+    <div class="rounded-lg border border-slate-200 bg-white" data-testid="panel-equipment-alerts">
+      {{ panel_header('Equipment alerts', dashboard.equipment_alert_count, '/equipment') }}
+      {% if dashboard.equipment_alerts %}
+      <ul class="divide-y divide-slate-100">
+        {% for item in dashboard.equipment_alerts %}
+        <li class="flex items-start justify-between gap-3 px-4 py-3 text-sm" data-testid="equipment-alert-item">
+          <div>
+            <a href="/equipment/{{ item.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">{{ item.name }}</a>
+            <p class="mt-1 text-xs text-slate-500">{{ item.asset_code }} &middot; {{ item.laboratory.code }}</p>
+          </div>
+          <div class="shrink-0 text-right">{{ equipment_status_badge(item.operational_status, item.is_manually_restricted) }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty('All equipment is available.') }}{% endif %}
+    </div>
+
+    <div class="rounded-lg border border-slate-200 bg-white" data-testid="panel-reagent-alerts">
+      {{ panel_header('Reagent alerts', dashboard.reagent_alert_count, '/reagents') }}
+      {% if dashboard.reagent_alerts %}
+      <ul class="divide-y divide-slate-100">
+        {% for alert in dashboard.reagent_alerts %}
+        <li class="flex items-start justify-between gap-3 px-4 py-3 text-sm" data-testid="reagent-alert-item">
+          <div>
+            <a href="/reagents/{{ alert.reagent.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">{{ alert.reagent.name }}</a>
+            <p class="mt-1 text-xs text-slate-500">Batch {{ alert.reagent.batch_number }} &middot; {{ alert.reagent.laboratory.code }} &middot; {{ alert.reagent.quantity|round(2) }} {{ alert.reagent.unit }}</p>
+          </div>
+          <div class="flex shrink-0 flex-col items-end gap-1 text-xs font-semibold">
+            {% if alert.expired %}<span class="rounded border border-red-300 bg-red-50 px-2 py-0.5 text-red-800">Expired</span>
+            {% elif alert.expiring %}<span class="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-amber-900">Expires in {{ alert.days_to_expiry }} day{% if alert.days_to_expiry != 1 %}s{% endif %}</span>{% endif %}
+            {% if alert.low_stock %}<span class="rounded border border-orange-300 bg-orange-50 px-2 py-0.5 text-orange-900">Low stock</span>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty('No reagent stock or expiry alerts.') }}{% endif %}
+    </div>
+  </div>
+
+  <div class="mt-6 rounded-lg border border-slate-200 bg-white" data-testid="panel-laboratories">
+    {{ panel_header('Assigned laboratories', dashboard.laboratories|length) }}
+    {% if dashboard.laboratories %}{{ lab_table(dashboard.laboratories) }}{% else %}{{ empty('You are not assigned to any laboratory yet.') }}{% endif %}
+  </div>
+
+  {% else %}
+  <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+    {{ stat('Upcoming approved bookings', dashboard.upcoming_reservation_count, 'stat-upcoming-reservations', '/reservations?status=APPROVED', 'emerald' if dashboard.upcoming_reservation_count else 'slate') }}
+    {{ stat('Pending requests', dashboard.pending_reservation_count, 'stat-pending-reservations', '/reservations?status=PENDING', 'amber' if dashboard.pending_reservation_count else 'slate') }}
+    {{ stat('Open incident reports', dashboard.open_incident_count, 'stat-open-incidents', '/incidents') }}
+  </div>
+
+  <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div class="rounded-lg border border-slate-200 bg-white" data-testid="panel-upcoming-reservations">
+      {{ panel_header('Upcoming approved bookings', dashboard.upcoming_reservation_count, '/reservations?status=APPROVED') }}
+      {% if dashboard.upcoming_reservations %}
+      <ul class="divide-y divide-slate-100">
+        {% for reservation in dashboard.upcoming_reservations %}
+        <li class="px-4 py-3 text-sm" data-testid="upcoming-reservation-item">
+          <a href="/reservations/{{ reservation.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">{{ reservation.equipment.name }}</a>
+          <p class="mt-1 text-xs text-slate-500">{{ reservation.equipment.asset_code }} &middot; {{ reservation.equipment.laboratory.name }}</p>
+          <p class="mt-1 text-xs text-slate-700">{{ reservation.start_time|wib }} – {{ reservation.end_time|wib('%H:%M') }} WIB</p>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty('You have no upcoming approved bookings.') }}{% endif %}
+    </div>
+
+    <div class="rounded-lg border border-slate-200 bg-white" data-testid="panel-pending-reservations">
+      {{ panel_header('Pending booking requests', dashboard.pending_reservation_count, '/reservations?status=PENDING') }}
+      {% if dashboard.pending_reservations %}
+      <ul class="divide-y divide-slate-100">
+        {% for reservation in dashboard.pending_reservations %}
+        <li class="px-4 py-3 text-sm" data-testid="pending-reservation-item">
+          <a href="/reservations/{{ reservation.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">{{ reservation.equipment.name }}</a>
+          <p class="mt-1 text-xs text-slate-700">{{ reservation.start_time|wib }} – {{ reservation.end_time|wib('%H:%M') }} WIB &middot; awaiting Laboran review</p>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty('You have no pending booking requests.') }}{% endif %}
+    </div>
+  </div>
+
+  <div class="mt-6 rounded-lg border border-slate-200 bg-white" data-testid="panel-my-incidents">
+    {{ panel_header('My incident reports', dashboard.open_incident_count ~ ' open', '/incidents') }}
+    {% if dashboard.incidents %}
+    <ul class="divide-y divide-slate-100">
+      {% for incident in dashboard.incidents %}
+      <li class="flex flex-col gap-2 px-4 py-3 text-sm sm:flex-row sm:items-start sm:justify-between" data-testid="my-incident-item">
+        <div>
+          <a href="/incidents/{{ incident.id }}" class="font-semibold text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">#{{ incident.id }} — {{ incident.equipment_name }}</a>
+          <p class="mt-1 text-xs text-slate-500">{{ incident.equipment_asset_code }} &middot; {{ incident.laboratory_name }}</p>
+          {% if incident.last_update_summary %}<p class="mt-1 text-xs text-slate-700">Latest update ({{ incident.last_update_at|wib }} WIB): {{ incident.last_update_summary }}</p>{% endif %}
+        </div>
+        <div class="flex shrink-0 gap-1">
+          {{ severity_badge(incident.severity) }}
+          {{ status_badge(incident.status) }}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}{{ empty('You have not reported any incidents. Reporting is blame-free.') }}{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

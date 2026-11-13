@@ -435,13 +435,18 @@ def _insert_or_validate(
     return record
 
 
-def _seed_records(session: Session, demo_password: str) -> dict[str, dict[str, int]]:
-    counts = {
+def _empty_counts() -> dict[str, dict[str, int]]:
+    return {
         table_name: {"inserted": 0, "existing": 0}
         for table_name in Base.metadata.tables
     }
-    laboratories: dict[str, Laboratory] = {}
 
+
+def _seed_laboratories(
+    session: Session,
+    counts: dict[str, dict[str, int]],
+) -> dict[str, Laboratory]:
+    laboratories: dict[str, Laboratory] = {}
     for values in LABORATORY_DATA:
         lab = _insert_or_validate(
             session,
@@ -452,6 +457,12 @@ def _seed_records(session: Session, demo_password: str) -> dict[str, dict[str, i
             counts,
         )
         laboratories[lab.code] = lab
+    return laboratories
+
+
+def _seed_records(session: Session, demo_password: str) -> dict[str, dict[str, int]]:
+    counts = _empty_counts()
+    laboratories = _seed_laboratories(session, counts)
 
     users: dict[str, User] = {}
     for values in USER_DATA:
@@ -471,7 +482,21 @@ def _seed_records(session: Session, demo_password: str) -> dict[str, dict[str, i
             counts[User.__tablename__]["existing"] += 1
         users[user.email] = user
 
-    laboran = users["laboran@ui.ac.id"]
+    _seed_assignments_and_inventory(
+        session,
+        laboratories,
+        users["laboran@ui.ac.id"],
+        counts,
+    )
+    return counts
+
+
+def _seed_assignments_and_inventory(
+    session: Session,
+    laboratories: dict[str, Laboratory],
+    laboran: User,
+    counts: dict[str, dict[str, int]],
+) -> None:
     for lab in laboratories.values():
         values = {"user_id": laboran.id, "laboratory_id": lab.id}
         _insert_or_validate(
@@ -557,8 +582,6 @@ def _seed_records(session: Session, demo_password: str) -> dict[str, dict[str, i
             ),
             counts,
         )
-
-    return counts
 
 
 def seed_database(engine: Engine, demo_password: str) -> dict[str, dict[str, int]]:

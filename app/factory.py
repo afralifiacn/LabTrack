@@ -16,6 +16,7 @@ from app.core.database import create_session_factory
 from app.core.flash import pop_flash_messages
 from app.core.navigation import build_navigation_context
 from app.core.timezone import format_wib
+from app.routers import admin
 from app.routers import auth
 from app.routers import dashboard
 from app.routers import equipment
@@ -90,4 +91,5 @@ def create_app(settings: Settings, database_engine: Engine) -> FastAPI:
     app.include_router(reagents.router)
     app.include_router(reservations.router)
     app.include_router(incidents.router)
+    app.include_router(admin.router)
     return app

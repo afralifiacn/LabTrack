@@ -1,8 +1,8 @@
 # LabTrack — Technical Architecture & Implementation Plan
 
-**Version:** 1.0  
-**Date:** November 10, 2026  
-**Status:** Approved for Implementation  
+**Version:** 1.1  
+**Date:** November 13, 2026  
+**Status:** MVP Implemented (Sprints 1–6 complete)  
 **Project:** LabTrack — Laboratory Equipment & Reagent Management System  
 **Institution:** Faculty of Pharmacy, Universitas Indonesia (FFUI)  
 **Academic Context:** AI Farmasi (Semester 5) Academic Prototype  
@@ -512,17 +512,28 @@ The development is divided into six sequential major sprints. Sprint 1's A-C ite
     - Approval runs inside a `BEGIN IMMEDIATE` transaction that rechecks permission, pending status, equipment eligibility, and approved overlaps before committing the approval and all automatic rejections together.
     - Overlapping pending reservations are transitioned to `REJECTED` with a system-generated explanation that identifies the approved reservation and its WIB timeslot. Owners may cancel their own pending reservations; cancellation clears review metadata.
     - `tests/test_timezone.py`, `tests/test_reservation_services.py`, `tests/test_reservation_routes.py`, and `tests/test_reservation_concurrency.py` cover WIB/UTC behavior, validation, role-based visibility, CSRF, transactional rollback, and file-backed SQLite concurrency.
-- **Sprint 5: Incident Management**
+- **Sprint 5: Incident Management (complete)**
   - Implement blame-free damage reporting interface for Students and Researchers.
   - Implement automatic precautionary status update: `CRITICAL` reports immediately set equipment to `OUT_OF_SERVICE`.
   - Build Laboran assessment interface: technical diagnosis, verified severity, manual restriction toggle, and audit log generation.
   - Implement Laboran proposal interface: record technical responsibility verdict, proposal resolution type, estimated IDR cost, and proposed funding source.
   - Implement Administrator review screen: approve or reject proposals, adjust funding source allocation, and transition equipment status to `UNDER_MAINTENANCE`.
   - Implement repair completion action: restoring equipment operational status to `AVAILABLE` and closing the incident.
-- **Sprint 6: Role Dashboards, Verification & Demo Polish (scope already defined)**
+    - Delivered in `app/services/incidents.py` and `app/routers/incidents.py`. Every transition runs in a `BEGIN IMMEDIATE` transaction and appends `incident_logs` entries.
+    - Equipment status is derived by `evaluate_equipment_status` from all open incidents, approved active repairs, and the manual restriction flag (precedence: `UNDER_MAINTENANCE` > `OUT_OF_SERVICE` > `NEEDS_INSPECTION` > `AVAILABLE`). Minor/moderate reports never lower an existing restrictive status.
+    - Proposal rejection requires a reason and returns the incident to `UNDER_ASSESSMENT`; only one pending proposal per incident is allowed. Completion records the final condition (`EXCELLENT`/`GOOD`/`FAIR`), closes the incident, and recalculates equipment status.
+    - Reporters see their own incidents with a reporter-safe timeline; responsibility data and proposals are internal to Admin and Laboran. Covered by `tests/test_incident_services.py` and `tests/test_incident_routes.py`.
+- **Sprint 6: Role Dashboards, Verification & Demo Polish (complete)**
   - Implement role-specific dashboards (Admin global metrics, Laboran lab operational status and reagent alerts, Student active bookings).
+    - `app/services/dashboard.py` builds read-only, scope-filtered dashboards rendered at `/` (`app/templates/dashboard/home.html`); anonymous visitors still receive the public landing page, and invalid session identities fall back to it.
+    - Admin: faculty-wide equipment and reagent alert totals, a six-laboratory summary table, pending funding proposals, and open `CRITICAL` incidents (by verified severity when assessed). Laboran: the same summary for assigned laboratories, the pending reservation queue, equipment and reagent alerts, and incidents awaiting assessment. Student/Researcher: own upcoming approved and pending reservations and own incidents with the latest reporter-safe update.
+    - Archived inventory is excluded from all dashboard metrics. The navigation bar gains a Dashboard link; the stale Phase 0 badges were removed.
   - Implement `/admin/reset-demo-data` endpoint strictly restricted to the `ADMIN` role, disposable demonstration or test data, and an explicit confirmation modal; it must never target real operational records.
+    - `GET` renders the reset page and Alpine.js confirmation modal; `POST` requires `RESET_DEMO`, a valid CSRF token, and the typed phrase `RESET`.
+    - Safety gates (`app/services/demo_reset.py`): `DEMO_RESET_ENABLED=true` (default `false`), `ENVIRONMENT` in `development`/`demo`, a SQLite database whose file is not `labtrack.db`, and all four seeded demo accounts present with their expected roles. Failing gates return HTTP 409 without changes.
+    - The reset runs in one `BEGIN IMMEDIATE` transaction: it temporarily drops the inventory-audit immutability triggers, deletes all rows except the four demo users (which keep their IDs and password hashes), restores their seeded names/roles, re-inserts laboratories, Laboran assignments, equipment, and reagents through the shared seeder steps in `seed_data.py`, and re-creates the triggers. Any error rolls everything back.
   - Execute end-to-end testing across all edge cases.
+    - `tests/test_dashboard.py` (service metrics, scope isolation, reporter-safe output, role rendering), `tests/test_demo_reset.py` (TC-ADM-01/02, CSRF, confirmation, every gate, rollback, trigger restoration, repeatability), and `tests/test_end_to_end.py` (HTTP walkthrough of TC-RES-01/02/03/07A/07B, TC-INC-02/04, TC-FIN-02/04 with dashboard checks). The full suite runs against migrated, file-backed SQLite databases where triggers matter.
 
 ---
 
@@ -571,6 +582,8 @@ The development is divided into six sequential major sprints. Sprint 1's A-C ite
 | **TC-SEC-02** | CSRF Token Validation | Submit state-changing POST request without valid CSRF token | Request rejected with `403 Forbidden` / CSRF validation error. |
 | **TC-ADM-01** | Unauthorized Demo Reset | Student or Laboran sends POST to `/admin/reset-demo-data` | Access denied with `403 Forbidden`. |
 | **TC-ADM-02** | Admin Demo Reset with Confirmation | Admin triggers reset and confirms prompt against disposable demonstration or test data | Disposable data is reset and cleanly re-seeded with initial FFUI sample records; real operational records are never targeted. |
+| **TC-ADM-03** | Demo Reset Safety Gates | Admin submits a confirmed reset with `DEMO_RESET_ENABLED` unset, in a non-demo environment, against `labtrack.db`, or with a missing demo account | **BLOCKED** with `409 Conflict`; no records are changed. |
+| **TC-ADM-04** | Demo Reset Confirmation | Admin submits without typing `RESET` exactly | **BLOCKED** with `422`; no records are changed. |
 
 ---
 

@@ -3,3 +3,7 @@
   --primary-pharmacy: #047857; /* Emerald 700 */
 }
 
+
+[x-cloak] {
+  display: none !important;
+}
