@@ -31,6 +31,10 @@
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 
   <!-- Custom Stylesheet -->
+  <link rel="icon" href="/favicon.ico?v=3" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/static/img/labtrack-icon.svg?v=3">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/labtrack-icon-32.png?v=3">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=3">
   <link rel="stylesheet" href="/static/css/custom.css">
   {% block extra_head %}{% endblock %}
 </head>
@@ -42,9 +46,7 @@
       <div class="flex justify-between h-16 items-center">
         <!-- Logo & Title -->
         <a href="/" class="flex items-center space-x-3 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2" data-testid="nav-home-link">
-          <div class="w-10 h-10 rounded-lg bg-brand-700 flex items-center justify-center text-white font-bold text-xl shadow-md">
-            LT
-          </div>
+          <img src="/static/img/labtrack-icon.svg" alt="" width="40" height="40" class="w-10 h-10 shrink-0" data-testid="nav-logo">
           <div>
             <div class="flex items-center space-x-2">
               <span class="text-xl font-bold tracking-tight text-slate-900">LabTrack</span>

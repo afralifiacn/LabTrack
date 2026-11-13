@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Tile -->
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#131c3f"/>
+      <stop offset="1" stop-color="#070b1e"/>
+    </linearGradient>
+    <radialGradient id="tileLift" cx="0.5" cy="0.18" r="0.75">
+      <stop offset="0" stop-color="#1d4a6e" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#1d4a6e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#007BFF"/>
+      <stop offset="0.38" stop-color="#00B4FF"/>
+      <stop offset="0.62" stop-color="#00D8D6"/>
+      <stop offset="0.82" stop-color="#00E676"/>
+      <stop offset="1" stop-color="#8CE94A"/>
+    </linearGradient>
+    <radialGradient id="pool" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#00D8D6" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#00D8D6" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Flask -->
+    <linearGradient id="glass" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#d6ecff"/>
+      <stop offset="1" stop-color="#d9fbe6"/>
+    </linearGradient>
+    <linearGradient id="liquid" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#007BFF"/>
+      <stop offset="0.38" stop-color="#00B4FF"/>
+      <stop offset="0.62" stop-color="#00D8D6"/>
+      <stop offset="0.82" stop-color="#00E676"/>
+      <stop offset="1" stop-color="#8CE94A"/>
+    </linearGradient>
+    <linearGradient id="lip" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#007BFF"/>
+      <stop offset="0.38" stop-color="#00B4FF"/>
+      <stop offset="0.62" stop-color="#00D8D6"/>
+      <stop offset="0.82" stop-color="#00E676"/>
+      <stop offset="1" stop-color="#8CE94A"/>
+    </linearGradient>
+
+    <path id="body" d="M226 162 H286 V214 Q286 228 294 240 L368 354 Q396 406 340 406 H172 Q116 406 144 354 L218 240 Q226 228 226 214 Z"/>
+    <clipPath id="liquidClip"><path d="M100 292 C150 274 204 312 256 294 C308 276 362 310 412 292 V420 H100 Z"/></clipPath>
+    <clipPath id="bodyClip"><use href="#body"/></clipPath>
+
+    <!-- Clay puff: inner light top-left, inner shade bottom-right, soft drop shadow -->
+    <filter id="puff" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <feOffset in="SourceAlpha" dx="-10" dy="-12" result="o1"/>
+      <feGaussianBlur in="o1" stdDeviation="10" result="b1"/>
+      <feComposite in="SourceAlpha" in2="b1" operator="out" result="e1"/>
+      <feFlood flood-color="#04283f" flood-opacity="0.55"/>
+      <feComposite in2="e1" operator="in" result="shade"/>
+
+      <feOffset in="SourceAlpha" dx="8" dy="10" result="o2"/>
+      <feGaussianBlur in="o2" stdDeviation="8" result="b2"/>
+      <feComposite in="SourceAlpha" in2="b2" operator="out" result="e2"/>
+      <feFlood flood-color="#ffffff" flood-opacity="0.6"/>
+      <feComposite in2="e2" operator="in" result="light"/>
+
+      <feGaussianBlur in="SourceAlpha" stdDeviation="14" result="ds"/>
+      <feOffset in="ds" dy="16" result="dso"/>
+      <feFlood flood-color="#000000" flood-opacity="0.55"/>
+      <feComposite in2="dso" operator="in" result="drop"/>
+
+      <feMerge>
+        <feMergeNode in="drop"/>
+        <feMergeNode in="SourceGraphic"/>
+        <feMergeNode in="shade"/>
+        <feMergeNode in="light"/>
+      </feMerge>
+    </filter>
+
+    <filter id="puffIn" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <feOffset in="SourceAlpha" dx="-8" dy="-10" result="o1"/>
+      <feGaussianBlur in="o1" stdDeviation="9" result="b1"/>
+      <feComposite in="SourceAlpha" in2="b1" operator="out" result="e1"/>
+      <feFlood flood-color="#00306e" flood-opacity="0.6"/>
+      <feComposite in2="e1" operator="in" result="shade"/>
+      <feOffset in="SourceAlpha" dx="0" dy="9" result="o2"/>
+      <feGaussianBlur in="o2" stdDeviation="5" result="b2"/>
+      <feComposite in="SourceAlpha" in2="b2" operator="out" result="e2"/>
+      <feFlood flood-color="#bfe6ff" flood-opacity="0.7"/>
+      <feComposite in2="e2" operator="in" result="light"/>
+      <feMerge>
+        <feMergeNode in="SourceGraphic"/>
+        <feMergeNode in="shade"/>
+        <feMergeNode in="light"/>
+      </feMerge>
+    </filter>
+
+    <filter id="puffLip" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <feOffset in="SourceAlpha" dx="-6" dy="-8" result="o1"/>
+      <feGaussianBlur in="o1" stdDeviation="6" result="b1"/>
+      <feComposite in="SourceAlpha" in2="b1" operator="out" result="e1"/>
+      <feFlood flood-color="#04283f" flood-opacity="0.5"/>
+      <feComposite in2="e1" operator="in" result="shade"/>
+      <feOffset in="SourceAlpha" dx="4" dy="6" result="o2"/>
+      <feGaussianBlur in="o2" stdDeviation="4" result="b2"/>
+      <feComposite in="SourceAlpha" in2="b2" operator="out" result="e2"/>
+      <feFlood flood-color="#d8f5e0" flood-opacity="0.35"/>
+      <feComposite in2="e2" operator="in" result="light"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="8" result="ds"/>
+      <feOffset in="ds" dy="10" result="dso"/>
+      <feFlood flood-color="#000000" flood-opacity="0.5"/>
+      <feComposite in2="dso" operator="in" result="drop"/>
+      <feMerge><feMergeNode in="drop"/><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="light"/></feMerge>
+    </filter>
+    <filter id="bubble" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <feOffset in="SourceAlpha" dx="-3" dy="-4" result="o1"/>
+      <feGaussianBlur in="o1" stdDeviation="3" result="b1"/>
+      <feComposite in="SourceAlpha" in2="b1" operator="out" result="e1"/>
+      <feFlood flood-color="#2f86c8" flood-opacity="0.45"/>
+      <feComposite in2="e1" operator="in" result="shade"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="ds"/>
+      <feOffset in="ds" dy="4" result="dso"/>
+      <feFlood flood-color="#04283f" flood-opacity="0.45"/>
+      <feComposite in2="dso" operator="in" result="drop"/>
+      <feMerge>
+        <feMergeNode in="drop"/>
+        <feMergeNode in="SourceGraphic"/>
+        <feMergeNode in="shade"/>
+      </feMerge>
+    </filter>
+
+    <radialGradient id="limeGlow" cx="0.92" cy="0.08" r="0.6">
+      <stop offset="0" stop-color="#76FF03" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#76FF03" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blueGlow" cx="0.05" cy="0.95" r="0.65">
+      <stop offset="0" stop-color="#007BFF" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#007BFF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blur8" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="blur3" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="blur30" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><feGaussianBlur stdDeviation="30"/></filter>
+  </defs>
+
+  <!-- Tile + rim glow -->
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#tile)"/>
+  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#tileLift)"/>
+  <rect x="14" y="14" width="484" height="484" rx="110" fill="none" stroke="url(#rim)" stroke-width="10" opacity="0.55" filter="url(#blur8)"/>
+  <rect x="10" y="10" width="492" height="492" rx="114" fill="none" stroke="url(#rim)" stroke-width="2.5" opacity="0.85"/>
+
+  <!-- Glow pooled under flask -->
+  <ellipse cx="256" cy="400" rx="150" ry="46" fill="url(#pool)" filter="url(#blur30)"/>
+
+  <!-- Flask glass -->
+  <use href="#body" fill="url(#glass)" filter="url(#puff)"/>
+
+  <!-- Liquid -->
+  <g clip-path="url(#bodyClip)">
+    <path d="M100 292 C150 274 204 312 256 294 C308 276 362 310 412 292 V420 H100 Z" fill="url(#liquid)" filter="url(#puffIn)"/>
+    <g clip-path="url(#liquidClip)" opacity="0.85">
+      <rect x="116" y="276" width="280" height="132" fill="url(#blueGlow)"/>
+      <rect x="116" y="276" width="280" height="132" fill="url(#limeGlow)"/>
+    </g>
+    <g fill="#effffa" filter="url(#bubble)">
+      <circle cx="226" cy="352" r="14"/>
+      <circle cx="290" cy="330" r="8"/>
+    </g>
+  </g>
+
+  <!-- Lip -->
+  <rect x="198" y="128" width="116" height="36" rx="18" fill="url(#lip)" filter="url(#puffLip)"/>
+</svg>

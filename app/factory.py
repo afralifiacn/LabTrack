@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.engine import Engine
@@ -74,6 +75,12 @@ def create_app(settings: Settings, database_engine: Engine) -> FastAPI:
             print("[LabTrack] Database connection verified.")
         except Exception as exc:
             print(f"[LabTrack] Database connection warning: {exc}")
+
+    favicon_path = static_dir / "favicon.ico"
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon():
+        return FileResponse(favicon_path, media_type="image/x-icon")
 
     @app.get("/health", tags=["Health"])
     async def health_check(request: Request):
