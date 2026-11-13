@@ -3,7 +3,7 @@
 {% block title %}{% if is_edit %}Edit {{ reagent.name }}{% else %}Add reagent{% endif %} — {{ project_name }}{% endblock %}
 
 {% block content %}
-<section class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<section class="page-surface max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
   <a href="{% if is_edit %}/reagents/{{ reagent.id }}{% else %}/reagents{% endif %}" class="text-sm font-medium text-brand-800 underline decoration-brand-300 underline-offset-4 hover:text-brand-900">&larr; {% if is_edit %}Back to reagent{% else %}Reagent catalog{% endif %}</a>
 
   <div class="mt-5 border-b border-slate-200 pb-5">
