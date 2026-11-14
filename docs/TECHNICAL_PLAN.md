@@ -462,6 +462,48 @@ stateDiagram-v2
 
 The development is divided into six sequential major sprints. Sprint 1's A-C items and Sprint 2's A-D items are implementation subdivisions, not additional major sprints.
 
+### Delivery Timeline
+
+Actual delivery dates, taken from the repository history. The red line marks today's date when the chart is viewed, so it shows where the project currently stands.
+
+```mermaid
+gantt
+    title LabTrack Delivery Timeline
+    dateFormat YYYY-MM-DD
+    axisFormat %b %d
+    tickInterval 1day
+    todayMarker stroke-width:3px,stroke:#dc2626,opacity:0.9
+
+    section Planning
+    README & PRD v0.2                          :done, plan1, 2026-11-01, 1d
+    Documentation aligned with technical plan  :done, plan2, 2026-11-10, 1d
+
+    section Sprint 1
+    Foundation, models & demo seeder           :done, s1, 2026-11-10, 1d
+
+    section Sprint 2
+    Auth, demo login & role authorization      :done, s2, 2026-11-10, 1d
+
+    section Sprint 3
+    Catalogs, migrations & inventory mgmt      :done, s3, 2026-11-10, 3d
+
+    section Phase 0
+    Preview polish                             :done, p0, 2026-11-12, 1d
+
+    section Sprint 4
+    Reservations                               :done, s4, 2026-11-12, 1d
+
+    section Sprint 5
+    Incident management                        :done, s5, 2026-11-13, 1d
+
+    section Sprint 6
+    Role dashboards & demo reset               :done, s6, 2026-11-13, 1d
+
+    section Post-MVP
+    Branding, Home page & documentation        :done, pm, 2026-11-13, 2d
+    MVP feature-complete                       :milestone, m1, 2026-11-13, 0d
+```
+
 ### Sprint Deliverables
 
 - **Sprint 1: Project Foundation, Database Models & Cleanup, and Database Seeder (complete)**
