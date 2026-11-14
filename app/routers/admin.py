@@ -89,4 +89,4 @@ async def reset_demo(
         ),
         "success",
     )
-    return RedirectResponse("/", status_code=303)
+    return RedirectResponse("/dashboard", status_code=303)

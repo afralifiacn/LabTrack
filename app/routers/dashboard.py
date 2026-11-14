@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.core.authorization import AUTH_USER_SESSION_KEY, Permission, has_user_permission
@@ -46,19 +46,27 @@ def _landing_response(request: Request, signed_in: bool) -> HTMLResponse:
     )
 
 
-@router.get("/home", response_class=HTMLResponse)
+@router.get("/", response_class=HTMLResponse)
 async def landing(request: Request, db: Session = Depends(get_db)):
-    """Public landing page, reachable by everyone including signed-in users."""
+    """Public Home page, the main page for everyone including signed-in users."""
     return _landing_response(request, signed_in=_optional_user(request, db) is not None)
 
 
-@router.get("/", response_class=HTMLResponse)
-async def home(request: Request, db: Session = Depends(get_db)):
-    """Role-tailored dashboard for signed-in users; public landing otherwise."""
+@router.get("/home")
+async def legacy_home() -> RedirectResponse:
+    """Keep old /home links working now that Home lives at /."""
+    return RedirectResponse("/", status_code=307)
+
+
+@router.get("/dashboard", response_class=HTMLResponse, response_model=None)
+async def dashboard(
+    request: Request, db: Session = Depends(get_db)
+) -> HTMLResponse | RedirectResponse:
+    """Role-tailored dashboard; anonymous visitors are sent to log in first."""
     templates = request.app.state.templates
     identity = _optional_user(request, db)
     if identity is None:
-        return _landing_response(request, signed_in=False)
+        return RedirectResponse("/login?next=/dashboard", status_code=303)
 
     context = _base_context(request)
 

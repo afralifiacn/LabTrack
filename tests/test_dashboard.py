@@ -259,15 +259,26 @@ class DashboardRouteTests(SeededAppTestCase):
         self.assertNotIn(b'data-testid="dashboard-', body)
         self.assertIn(b'data-testid="nav-landing-link"', body)
 
-    def test_signed_in_user_can_open_landing_page_from_menu(self) -> None:
+    def test_signed_in_home_is_the_landing_page(self) -> None:
         self.login_as("student")
         status, _, body = self.fetch("GET", "/")
-        self.assertIn(b'data-testid="nav-landing-link"', body)
-        status, _, body = self.fetch("GET", "/home")
         self.assertEqual(status, 200)
-        self.assertIn(b'data-testid="landing-dashboard-link"', body)
+        self.assertIn(b'data-testid="nav-landing-link"', body)
+        self.assertIn(b'<a href="/" class="flex items-center', body)
+        self.assertIn(b'<a href="/dashboard" data-testid="nav-dashboard-link"', body)
+        self.assertIn(b'<a href="/dashboard" data-testid="landing-dashboard-link"', body)
         self.assertNotIn(b'data-testid="landing-login-link"', body)
         self.assertNotIn(b'data-testid="dashboard-', body)
+
+    def test_legacy_home_path_redirects_to_root(self) -> None:
+        status, headers, _ = self.fetch("GET", "/home")
+        self.assertEqual(status, 307)
+        self.assertEqual(headers[b"location"], b"/")
+
+    def test_anonymous_dashboard_redirects_to_login(self) -> None:
+        status, headers, _ = self.fetch("GET", "/dashboard")
+        self.assertEqual(status, 303)
+        self.assertEqual(headers[b"location"], b"/login?next=/dashboard")
 
     def test_each_role_gets_its_dashboard(self) -> None:
         cases = {
@@ -279,7 +290,7 @@ class DashboardRouteTests(SeededAppTestCase):
         for key, marker in cases.items():
             with self.subTest(role=key):
                 self.login_as(key)
-                status, _, body = self.fetch("GET", "/")
+                status, _, body = self.fetch("GET", "/dashboard")
                 self.assertEqual(status, 200)
                 self.assertIn(marker, body)
                 self.assertIn(b'data-testid="nav-dashboard-link"', body)
@@ -294,7 +305,7 @@ class DashboardRouteTests(SeededAppTestCase):
             "EQ-KFM-001", "student", ReservationStatus.PENDING, start_offset=timedelta(days=2)
         )
         self.login_as("laboran")
-        status, _, body = self.fetch("GET", "/")
+        status, _, body = self.fetch("GET", "/dashboard")
         self.assertEqual(status, 200)
         self.assertEqual(body.count(b'data-testid="pending-reservation-item"'), 1)
         self.assertIn(b'href="/reservations?status=PENDING"', body)
@@ -309,7 +320,7 @@ class DashboardRouteTests(SeededAppTestCase):
             "EQ-MIKRO-001", "student", ReservationStatus.APPROVED, start_offset=timedelta(days=1)
         )
         self.login_as("student")
-        status, _, body = self.fetch("GET", "/")
+        status, _, body = self.fetch("GET", "/dashboard")
         self.assertEqual(status, 200)
         self.assertEqual(body.count(b'data-testid="upcoming-reservation-item"'), 1)
         self.assertIn(f'href="/reservations/{own}"'.encode(), body)
@@ -320,7 +331,7 @@ class DashboardRouteTests(SeededAppTestCase):
         with self.session() as db:
             self.get_user(db, "student").role = UserRole.ADMIN.value
             db.commit()
-        status, _, body = self.fetch("GET", "/")
+        status, _, body = self.fetch("GET", "/dashboard")
         self.assertEqual(status, 200)
         self.assertIn(b'data-testid="dashboard-admin"', body)
 

@@ -40,7 +40,7 @@ def _slot(day_offset: int, start_hour: int, end_hour: int) -> tuple[str, str]:
 class EndToEndLifecycleTests(SeededAppTestCase):
     def act_as(self, key: str) -> str:
         self.login_as(key)
-        status, _, body = self.fetch("GET", "/")
+        status, _, body = self.fetch("GET", "/dashboard")
         self.assertEqual(status, 200)
         return self.csrf_from(body)
 
@@ -85,7 +85,7 @@ class EndToEndLifecycleTests(SeededAppTestCase):
             self.assertEqual(self.reservation_status(reservation_id), "PENDING")
 
         token = self.act_as("laboran")
-        status, _, body = self.fetch("GET", "/")
+        status, _, body = self.fetch("GET", "/dashboard")
         self.assertEqual(body.count(b'data-testid="pending-reservation-item"'), 3)
 
         # TC-RES-03: approval auto-rejects the overlapping pending request.
@@ -98,7 +98,7 @@ class EndToEndLifecycleTests(SeededAppTestCase):
         self.assertEqual(self.reservation_status(adjacent_res), "APPROVED")
 
         self.act_as("student")
-        status, _, body = self.fetch("GET", "/")
+        status, _, body = self.fetch("GET", "/dashboard")
         self.assertIn(f'href="/reservations/{student_res}"'.encode(), body)
         self.assertEqual(body.count(b'data-testid="upcoming-reservation-item"'), 1)
 
@@ -125,7 +125,7 @@ class EndToEndLifecycleTests(SeededAppTestCase):
         self.assertEqual(self.latest_id(Reservation), before)
 
         token = self.act_as("admin")
-        _, _, body = self.fetch("GET", "/")
+        _, _, body = self.fetch("GET", "/dashboard")
         self.assertIn(f'href="/incidents/{incident_id}"'.encode(), body)
         self.assertIn(b'data-testid="critical-incident-item"', body)
 
@@ -151,7 +151,7 @@ class EndToEndLifecycleTests(SeededAppTestCase):
         proposal_id = self.latest_id(RepairProposal)
 
         token = self.act_as("admin")
-        _, _, body = self.fetch("GET", "/")
+        _, _, body = self.fetch("GET", "/dashboard")
         self.assertEqual(body.count(b'data-testid="pending-proposal-item"'), 1)
 
         # TC-FIN-02: the Admin's funding decision is stored separately.
@@ -194,13 +194,13 @@ class EndToEndLifecycleTests(SeededAppTestCase):
         self.assertEqual(self.reserve("researcher", *_slot(7, 2, 4))[0], 303)
 
         self.act_as("student")
-        _, _, body = self.fetch("GET", "/")
+        _, _, body = self.fetch("GET", "/dashboard")
         self.assertIn(b'data-testid="my-incident-item"', body)
         self.assertIn(b">Closed<", body)
         self.assertNotIn(b"Worn pump piston seal", body)
 
         self.act_as("admin")
-        _, _, body = self.fetch("GET", "/")
+        _, _, body = self.fetch("GET", "/dashboard")
         self.assertNotIn(b'data-testid="critical-incident-item"', body)
         self.assertNotIn(b'data-testid="pending-proposal-item"', body)
 

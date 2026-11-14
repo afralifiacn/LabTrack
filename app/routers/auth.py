@@ -31,7 +31,7 @@ DEMO_ACCOUNT_ALLOWLIST = {
 
 
 def safe_next_path(value: object) -> str:
-    """Return a safe local redirect path, or the public homepage."""
+    """Return a safe local redirect path, or the Home page."""
     if not isinstance(value, str) or not value or any(
         character.isspace() or ord(character) < 32 or ord(character) == 127
         for character in value

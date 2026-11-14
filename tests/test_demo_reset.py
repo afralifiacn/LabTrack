@@ -248,7 +248,7 @@ class DemoResetBehaviourTests(DemoResetTestCase):
         self.login_as("admin")
         status, headers, _ = self.fetch("POST", RESET_PATH, self.reset_form())
         self.assertEqual(status, 303)
-        self.assertEqual(headers[b"location"], b"/")
+        self.assertEqual(headers[b"location"], b"/dashboard")
 
         state = self.snapshot()
         self.assertEqual(
@@ -280,7 +280,7 @@ class DemoResetBehaviourTests(DemoResetTestCase):
             reagent = db.scalar(select(Reagent).where(Reagent.batch_number == "DEMO-KFM-001"))
             self.assertEqual(reagent.quantity, 2.0)
 
-        status, _, body = self.fetch("GET", "/")
+        status, _, body = self.fetch("GET", "/dashboard")
         self.assertEqual(status, 200)
         self.assertIn(b'data-testid="dashboard-admin"', body)
         self.assertIn(b"Demo data was reset", body)

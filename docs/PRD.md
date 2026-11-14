@@ -155,7 +155,7 @@ Each laboratory maintains its own inventory of equipment assets, reagent batches
   - When repairs are verified complete, the Laboran records the final physical condition (`EXCELLENT`, `GOOD`, or `FAIR`) and closes the incident (`CLOSED`). Equipment returns to `AVAILABLE` unless another open incident, approved repair, or manual restriction still applies.
 
 ### FR-08: Dashboard and Administration
-- Role-tailored dashboards are shown at `/` after sign-in; anonymous visitors see the public landing page. Dashboards are read-only, reuse the same server-side scopes as the list pages, and exclude archived inventory:
+- The Home page at `/` is the main page for everyone and the default destination after sign-in. Role-tailored dashboards are shown at `/dashboard`; anonymous visitors to `/dashboard` are sent to sign in and return there afterwards. Dashboards are read-only, reuse the same server-side scopes as the list pages, and exclude archived inventory:
   - **Administrator**: Faculty-wide equipment totals (available, needs inspection, out of service/under maintenance), reagent alert totals (low stock, expiring within 30 days, expired), a per-laboratory summary of all 6 laboratories, pending funding proposals (oldest first), and open `CRITICAL` incidents across all laboratories.
   - **Laboratory Assistant**: The same summary limited to assigned laboratories, the pending reservation review queue, equipment that is not `AVAILABLE` or is manually restricted, reagents that are low in stock or expiring/expired, and incidents awaiting assessment.
   - **Student / Researcher**: Their own upcoming approved reservations (including in-progress bookings), pending booking requests, and their reported incidents with the latest reporter-safe update.
