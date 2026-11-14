@@ -1,7 +1,7 @@
 # LabTrack — Technical Architecture & Implementation Plan
 
-**Version:** 1.1  
-**Date:** November 13, 2026  
+**Version:** 1.2  
+**Date:** November 14, 2026  
 **Status:** MVP Implemented (Sprints 1–6 complete)  
 **Project:** LabTrack — Laboratory Equipment & Reagent Management System  
 **Institution:** Faculty of Pharmacy, Universitas Indonesia (FFUI)  

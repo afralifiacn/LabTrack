@@ -1,7 +1,7 @@
 # LabTrack — Product Requirements Document (PRD)
 
-**Version:** 1.1  
-**Date:** November 13, 2026  
+**Version:** 1.2  
+**Date:** November 14, 2026  
 **Status:** MVP Feature-Complete (Sprints 1–6 delivered; see Section 12)  
 **Project Type:** Individual Pharmacy AI Project  
 **Application Type:** Web Application (Unified Python / FastAPI / Jinja2 / SQLite)  
@@ -159,6 +159,7 @@ Each laboratory maintains its own inventory of equipment assets, reagent batches
   - **Administrator**: Faculty-wide equipment totals (available, needs inspection, out of service/under maintenance), reagent alert totals (low stock, expiring within 30 days, expired), a per-laboratory summary of all 6 laboratories, pending funding proposals (oldest first), and open `CRITICAL` incidents across all laboratories.
   - **Laboratory Assistant**: The same summary limited to assigned laboratories, the pending reservation review queue, equipment that is not `AVAILABLE` or is manually restricted, reagents that are low in stock or expiring/expired, and incidents awaiting assessment.
   - **Student / Researcher**: Their own upcoming approved reservations (including in-progress bookings), pending booking requests, and their reported incidents with the latest reporter-safe update.
+- The public Home page introduces LabTrack and the six participating laboratory units, and offers sign-in (or a link to the dashboard when signed in). It must not expose technical stack details or runtime configuration such as the environment name or debug mode. The legacy `/home` path redirects to `/`.
 - **Administrative Demo Reset Utility**: Administrators can reset only disposable demonstration or test data to its initial seed state via `POST /admin/reset-demo-data`. The action requires explicit confirmation via a confirmation modal in which the Administrator types `RESET`, plus a valid CSRF token. It is not intended for real operational records; ordinary operational records must be retained, archived, or deactivated rather than hard-deleted. The reset is refused unless all of the following hold:
   - `DEMO_RESET_ENABLED=true` (disabled by default) and `ENVIRONMENT` is `development` or `demo`;
   - the database is SQLite and is not the protected `labtrack.db` file;
@@ -272,6 +273,7 @@ The MVP will be considered fully functional when:
 | Sprint 4 | Reservations with atomic approval and Option A auto-rejection (FR-05) | Complete |
 | Sprint 5 | Blame-free incidents, assessment, repair proposals, Admin approval, completion (FR-06, FR-07) | Complete |
 | Sprint 6 | Role dashboards, Admin demo reset, end-to-end verification (FR-08) | Complete |
+| Post-MVP polish | Home page as main entry, `/dashboard` route, branding and visual refresh, setup and screenshot documentation | Complete |
 
 **Acceptance criteria coverage:** criteria 1 and 3–10 in Section 10 are exercised by the automated test suite. Criterion 2 is met for viewing all six laboratories and for the confirmed demo reset; editing laboratory records is a known gap (below). Coverage includes an end-to-end HTTP walkthrough of the reservation → incident → proposal → approval → completion lifecycle (`tests/test_end_to_end.py`).
 
@@ -279,6 +281,7 @@ The MVP will be considered fully functional when:
 
 ### Change Log
 
+- **1.2 (November 14, 2026):** The public Home page at `/` is now the main page for everyone and the default destination after sign-in; role dashboards moved to `/dashboard` (anonymous visitors are sent to sign in), and `/home` redirects to `/` (FR-08). The Home page no longer shows technical stack or environment/debug information. Recorded the post-MVP polish delivery: LabTrack app icon and favicon, pastel page background with frosted content panels, a README quick-start for running the demo locally, and a screenshot walkthrough (`docs/WALKTHROUGH.md`).
 - **1.1 (November 13, 2026):** Recorded Sprint 5 behaviour (status precedence, reporter visibility, proposal rejection and completion rules) and Sprint 6 delivery (dashboard contents, demo reset safety gates and transaction semantics). Added delivery status.
 - **1.0 (November 10, 2026):** Approved for implementation.
 
