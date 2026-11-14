@@ -4,6 +4,16 @@
 
 LabTrack is a web-based laboratory management platform designed to support teaching and research laboratory operations across multiple laboratories within one university.
 
+## Screenshots
+
+| Home page | Laboran dashboard |
+| --- | --- |
+| ![Home page](docs/screenshots/01-home.png) | ![Laboran dashboard](docs/screenshots/04-dashboard-laboran.png) |
+| **Equipment catalog** | **Repair proposal decision** |
+| ![Equipment catalog](docs/screenshots/06-equipment-catalog.png) | ![Repair proposal awaiting the Administrator's decision](docs/screenshots/13-repair-proposal-decision.png) |
+
+See the full **[visual walkthrough](docs/WALKTHROUGH.md)** for every role and workflow, no installation needed.
+
 ## Project Overview
 
 LabTrack aims to centralize laboratory resource management, including:
@@ -157,6 +167,7 @@ The reset deletes all reservations, incidents, proposals, and inventory audit hi
 Comprehensive project documentation is available in the `docs/` directory:
 - [Product Requirements Document (PRD)](docs/PRD.md)
 - [Technical Architecture & Implementation Plan](docs/TECHNICAL_PLAN.md)
+- [Visual Walkthrough (screenshots)](docs/WALKTHROUGH.md)
 
 ## Disclaimer
 
