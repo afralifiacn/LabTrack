@@ -464,44 +464,47 @@ The development is divided into six sequential major sprints. Sprint 1's A-C ite
 
 ### Delivery Timeline
 
-Actual delivery dates, taken from the repository history. The red line marks today's date when the chart is viewed, so it shows where the project currently stands.
+The phases of the project in the order they were delivered. Each phase is shown as an equal step rather than to scale, and the red line marks the current stage.
 
 ```mermaid
 gantt
     title LabTrack Delivery Timeline
     dateFormat YYYY-MM-DD
-    axisFormat %b %d
-    tickInterval 1day
+    axisFormat ​
     todayMarker stroke-width:3px,stroke:#dc2626,opacity:0.9
+    %% Phases are shown in order with equal slots, not real durations.
+    %% Every bar chains from plan1, so only its start date anchors the chart.
+    %% Shift that date to keep the red today line on the current phase.
 
     section Planning
-    README & PRD v0.2                          :done, plan1, 2026-11-01, 1d
-    Documentation aligned with technical plan  :done, plan2, 2026-11-10, 1d
+    Requirements, README & PRD                 :done, plan1, 2026-11-04, 1d
+    Documentation aligned with technical plan  :done, plan2, after plan1, 1d
 
     section Sprint 1
-    Foundation, models & demo seeder           :done, s1, 2026-11-10, 1d
+    Foundation, models & demo seeder           :done, s1, after plan2, 1d
 
     section Sprint 2
-    Auth, demo login & role authorization      :done, s2, 2026-11-10, 1d
+    Auth, demo login & role authorization      :done, s2, after s1, 1d
 
     section Sprint 3
-    Catalogs, migrations & inventory mgmt      :done, s3, 2026-11-10, 3d
+    Catalogs, migrations & inventory mgmt      :done, s3, after s2, 1d
 
     section Phase 0
-    Preview polish                             :done, p0, 2026-11-12, 1d
+    Preview polish                             :done, p0, after s3, 1d
 
     section Sprint 4
-    Reservations                               :done, s4, 2026-11-12, 1d
+    Reservations                               :done, s4, after p0, 1d
 
     section Sprint 5
-    Incident management                        :done, s5, 2026-11-13, 1d
+    Incident management                        :done, s5, after s4, 1d
 
     section Sprint 6
-    Role dashboards & demo reset               :done, s6, 2026-11-13, 1d
+    Role dashboards & demo reset               :done, s6, after s5, 1d
+    MVP feature-complete                       :milestone, m1, after s6, 0d
 
     section Post-MVP
-    Branding, Home page & documentation        :done, pm, 2026-11-13, 2d
-    MVP feature-complete                       :milestone, m1, 2026-11-13, 0d
+    Branding & visual refresh                  :done, pm1, after s6, 1d
+    Home page & documentation                  :active, pm2, after pm1, 1d
 ```
 
 ### Sprint Deliverables
