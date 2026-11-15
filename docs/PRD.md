@@ -281,7 +281,7 @@ The MVP will be considered fully functional when:
 
 ### Change Log
 
-- **1.2 (November 14, 2026):** The public Home page at `/` is now the main page for everyone and the default destination after sign-in; role dashboards moved to `/dashboard` (anonymous visitors are sent to sign in), and `/home` redirects to `/` (FR-08). The Home page no longer shows technical stack or environment/debug information. Recorded the post-MVP polish delivery: LabTrack app icon and favicon, pastel page background with frosted content panels, green-to-navy gradient page and section headings matching the Home banner, a README quick-start for running the demo locally, and a screenshot walkthrough (`docs/WALKTHROUGH.md`).
+- **1.2 (November 14, 2026):** The public Home page at `/` is now the main page for everyone and the default destination after sign-in; role dashboards moved to `/dashboard` (anonymous visitors are sent to sign in), and `/home` redirects to `/` (FR-08). The Home page no longer shows technical stack or environment/debug information. Recorded the post-MVP polish delivery: LabTrack app icon and favicon, pastel page background with frosted content panels, navy-to-green gradient page and section headings matching the Home banner, a README quick-start for running the demo locally, and a screenshot walkthrough (`docs/WALKTHROUGH.md`).
 - **1.1 (November 13, 2026):** Recorded Sprint 5 behaviour (status precedence, reporter visibility, proposal rejection and completion rules) and Sprint 6 delivery (dashboard contents, demo reset safety gates and transaction semantics). Added delivery status.
 - **1.0 (November 10, 2026):** Approved for implementation.
 

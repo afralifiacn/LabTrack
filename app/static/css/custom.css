@@ -8,8 +8,8 @@
   display: none !important;
 }
 
-/* Aura mesh background: soft pastel sage-emerald (left) -> seafoam ->
-   periwinkle-sapphire (right) across the bottom, fading slowly upward into pure white.
+/* Aura mesh background: soft pastel periwinkle-sapphire (left) -> seafoam ->
+   sage-emerald (right) across the bottom, fading slowly upward into pure white.
    Fixed to the viewport so long pages scroll over it instead of stretching it. */
 body.aura-bg {
   background-color: #ffffff;
@@ -24,11 +24,11 @@ body.aura-bg {
       rgba(255, 255, 255, 0.95) 82%,
       #ffffff 100%),
     /* soft auras for a mesh feel */
-    radial-gradient(60% 55% at 94% 100%, rgba(122, 146, 214, 0.75) 0%, rgba(122, 146, 214, 0) 70%),
-    radial-gradient(50% 50% at 48% 94%, rgba(160, 216, 206, 0.65) 0%, rgba(160, 216, 206, 0) 70%),
-    radial-gradient(55% 55% at 4% 98%, rgba(140, 198, 160, 0.70) 0%, rgba(140, 198, 160, 0) 70%),
+    radial-gradient(60% 55% at 6% 100%, rgba(122, 146, 214, 0.75) 0%, rgba(122, 146, 214, 0) 70%),
+    radial-gradient(50% 50% at 52% 94%, rgba(160, 216, 206, 0.65) 0%, rgba(160, 216, 206, 0) 70%),
+    radial-gradient(55% 55% at 96% 98%, rgba(140, 198, 160, 0.70) 0%, rgba(140, 198, 160, 0) 70%),
     /* base diagonal color sweep */
-    linear-gradient(255deg,
+    linear-gradient(105deg,
       #8A9FDB 0%,
       #9BB0E2 22%,
       #A9CFE0 42%,
@@ -54,13 +54,13 @@ body.aura-bg {
 }
 
 /* Page and section headings share the Home banner's emerald-to-navy
-   gradient, brightened (emerald #059669 -> banner navy #0C2D6B). fit-content keeps the gradient
+   gradient: navy #0C2D6B (left) -> bright emerald #059669 (right). fit-content keeps the gradient
    spanning the text itself, so short headings still show both ends. */
 .heading-gradient {
   width: fit-content;
   max-width: 100%;
   color: #0C2D6B; /* fallback where background-clip:text is unsupported */
-  background-image: linear-gradient(to right, #059669, #0C2D6B);
+  background-image: linear-gradient(to right, #0C2D6B, #059669);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
