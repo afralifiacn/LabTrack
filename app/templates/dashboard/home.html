@@ -81,7 +81,7 @@
   <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
     <div>
       <p class="text-sm font-semibold text-brand-700">{{ role_label }} dashboard</p>
-      <h1 class="mt-1 text-2xl font-bold text-slate-900">Welcome, {{ user_name }}</h1>
+      <h1 class="mt-1 text-2xl font-bold heading-gradient">Welcome, {{ user_name }}</h1>
       <p class="mt-2 text-sm text-slate-600">
         {% if dashboard.kind == 'admin' %}Faculty-wide inventory, pending funding decisions, and critical incidents across all laboratories.
         {% elif dashboard.kind == 'laboran' %}Operational status for your assigned laboratories.

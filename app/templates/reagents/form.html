@@ -8,7 +8,7 @@
 
   <div class="mt-5 border-b border-slate-200 pb-5">
     <p class="text-sm font-semibold text-brand-700">Inventory management</p>
-    <h1 class="mt-1 text-2xl font-bold text-slate-900">{% if is_edit %}Edit reagent batch{% else %}Add reagent batch{% endif %}</h1>
+    <h1 class="mt-1 text-2xl font-bold heading-gradient">{% if is_edit %}Edit reagent batch{% else %}Add reagent batch{% endif %}</h1>
     {% if is_edit %}
     <p class="mt-2 text-sm text-slate-600">{{ reagent.name }} — batch {{ reagent.batch_number }} — {{ reagent.laboratory.name }} ({{ reagent.laboratory.code }})</p>
     {% else %}

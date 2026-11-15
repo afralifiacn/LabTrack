@@ -52,3 +52,20 @@ body.aura-bg {
   border-radius: 1.5rem;
   box-shadow: 0 8px 32px rgba(15, 23, 42, 0.06);
 }
+
+/* Page and section headings share the Home banner's emerald-to-navy
+   gradient, brightened (emerald #059669 -> banner navy #0C2D6B). fit-content keeps the gradient
+   spanning the text itself, so short headings still show both ends. */
+.heading-gradient {
+  width: fit-content;
+  max-width: 100%;
+  color: #0C2D6B; /* fallback where background-clip:text is unsupported */
+  background-image: linear-gradient(to right, #059669, #0C2D6B);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.heading-gradient a {
+  text-decoration-color: #0C2D6B;
+}

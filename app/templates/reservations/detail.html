@@ -9,7 +9,7 @@
   <div class="mt-5 flex flex-col gap-2 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
     <div>
       <p class="text-sm font-semibold text-brand-700">Reservation #{{ reservation.id }}</p>
-      <h1 class="mt-1 text-2xl font-bold text-slate-900">{{ reservation.equipment.name }}</h1>
+      <h1 class="mt-1 text-2xl font-bold heading-gradient">{{ reservation.equipment.name }}</h1>
       <p class="mt-2 text-sm text-slate-600">{{ reservation.equipment.asset_code }} &middot; {{ reservation.equipment.laboratory.name }} ({{ reservation.equipment.laboratory.code }})</p>
     </div>
     <div>
@@ -76,7 +76,7 @@
 
   {% if can_approve or can_reject or can_cancel %}
   <div class="mt-8 border-t border-slate-200 pt-6">
-    <h2 class="text-base font-semibold text-slate-900">Actions</h2>
+    <h2 class="text-base font-semibold heading-gradient">Actions</h2>
 
     {% if can_approve %}
     <form method="post" action="/reservations/{{ reservation.id }}/approve" class="mt-4 inline-flex" onsubmit="return confirm('Approve this reservation? Overlapping pending requests will be automatically rejected.');">
