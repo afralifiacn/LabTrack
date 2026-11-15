@@ -1,167 +1,165 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <!-- Tile -->
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#131c3f"/>
-      <stop offset="1" stop-color="#070b1e"/>
-    </linearGradient>
-    <radialGradient id="tileLift" cx="0.5" cy="0.18" r="0.75">
-      <stop offset="0" stop-color="#1d4a6e" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#1d4a6e" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="rim" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#007BFF"/>
-      <stop offset="0.38" stop-color="#00B4FF"/>
-      <stop offset="0.62" stop-color="#00D8D6"/>
-      <stop offset="0.82" stop-color="#00E676"/>
-      <stop offset="1" stop-color="#8CE94A"/>
-    </linearGradient>
-    <radialGradient id="pool" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#00D8D6" stop-opacity="0.6"/>
-      <stop offset="1" stop-color="#00D8D6" stop-opacity="0"/>
-    </radialGradient>
-
-    <!-- Flask -->
-    <linearGradient id="glass" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#d6ecff"/>
-      <stop offset="1" stop-color="#d9fbe6"/>
-    </linearGradient>
-    <linearGradient id="liquid" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#007BFF"/>
-      <stop offset="0.38" stop-color="#00B4FF"/>
-      <stop offset="0.62" stop-color="#00D8D6"/>
-      <stop offset="0.82" stop-color="#00E676"/>
-      <stop offset="1" stop-color="#8CE94A"/>
-    </linearGradient>
-    <linearGradient id="lip" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#007BFF"/>
-      <stop offset="0.38" stop-color="#00B4FF"/>
-      <stop offset="0.62" stop-color="#00D8D6"/>
-      <stop offset="0.82" stop-color="#00E676"/>
-      <stop offset="1" stop-color="#8CE94A"/>
+    <!-- Electric blue / cyan (left) to mint-lime (right) -->
+    <linearGradient id="bg" x1="0" y1="0.5" x2="1" y2="0.5">
+      <stop offset="0" stop-color="#1F5BFF"/>
+      <stop offset="0.35" stop-color="#00B8F5"/>
+      <stop offset="0.68" stop-color="#2EE6B0"/>
+      <stop offset="1" stop-color="#A8F25C"/>
     </linearGradient>
 
-    <path id="body" d="M226 162 H286 V214 Q286 228 294 240 L368 354 Q396 406 340 406 H172 Q116 406 144 354 L218 240 Q226 228 226 214 Z"/>
-    <clipPath id="liquidClip"><path d="M100 292 C150 274 204 312 256 294 C308 276 362 310 412 292 V420 H100 Z"/></clipPath>
-    <clipPath id="bodyClip"><use href="#body"/></clipPath>
+    <!-- Circular badge -->
+    <circle id="blob" cx="256" cy="256" r="250"/>
+    <clipPath id="blobClip"><use href="#blob" transform="translate(256 256) scale(0.96) translate(-256 -256)"/></clipPath>
 
-    <!-- Clay puff: inner light top-left, inner shade bottom-right, soft drop shadow -->
-    <filter id="puff" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
-      <feOffset in="SourceAlpha" dx="-10" dy="-12" result="o1"/>
-      <feGaussianBlur in="o1" stdDeviation="10" result="b1"/>
-      <feComposite in="SourceAlpha" in2="b1" operator="out" result="e1"/>
-      <feFlood flood-color="#04283f" flood-opacity="0.55"/>
-      <feComposite in2="e1" operator="in" result="shade"/>
+    <!-- Flask silhouette: lip + neck + body -->
+    <g id="flaskShape">
+      <path d="M222 128 H290 V212 L380 368 Q397 398 360 398 H152 Q115 398 132 368 L222 212 Z"/>
+      <rect x="200" y="110" width="112" height="30" rx="15"/>
+    </g>
 
-      <feOffset in="SourceAlpha" dx="8" dy="10" result="o2"/>
-      <feGaussianBlur in="o2" stdDeviation="8" result="b2"/>
-      <feComposite in="SourceAlpha" in2="b2" operator="out" result="e2"/>
-      <feFlood flood-color="#ffffff" flood-opacity="0.6"/>
-      <feComposite in2="e2" operator="in" result="light"/>
+    <!-- Long shadow fades out as it travels down-right -->
+    <linearGradient id="shadowFade" gradientUnits="userSpaceOnUse" x1="256" y1="250" x2="500" y2="500">
+      <stop offset="0" stop-color="#fff" stop-opacity="1"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="shadowMask" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1000" height="1000">
+      <rect x="-200" y="-200" width="1000" height="1000" fill="url(#shadowFade)"/>
+    </mask>
 
-      <feGaussianBlur in="SourceAlpha" stdDeviation="14" result="ds"/>
-      <feOffset in="ds" dy="16" result="dso"/>
-      <feFlood flood-color="#000000" flood-opacity="0.55"/>
-      <feComposite in2="dso" operator="in" result="drop"/>
+    <!-- Two bubble cutouts in the lower half of the flask -->
+    <mask id="bubbleCut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <circle cx="228" cy="350" r="19" fill="#000"/>
+      <circle cx="290" cy="320" r="11" fill="#000"/>
+    </mask>
 
-      <feMerge>
-        <feMergeNode in="drop"/>
-        <feMergeNode in="SourceGraphic"/>
-        <feMergeNode in="shade"/>
-        <feMergeNode in="light"/>
-      </feMerge>
-    </filter>
-
-    <filter id="puffIn" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
-      <feOffset in="SourceAlpha" dx="-8" dy="-10" result="o1"/>
-      <feGaussianBlur in="o1" stdDeviation="9" result="b1"/>
-      <feComposite in="SourceAlpha" in2="b1" operator="out" result="e1"/>
-      <feFlood flood-color="#00306e" flood-opacity="0.6"/>
-      <feComposite in2="e1" operator="in" result="shade"/>
-      <feOffset in="SourceAlpha" dx="0" dy="9" result="o2"/>
-      <feGaussianBlur in="o2" stdDeviation="5" result="b2"/>
-      <feComposite in="SourceAlpha" in2="b2" operator="out" result="e2"/>
-      <feFlood flood-color="#bfe6ff" flood-opacity="0.7"/>
-      <feComposite in2="e2" operator="in" result="light"/>
-      <feMerge>
-        <feMergeNode in="SourceGraphic"/>
-        <feMergeNode in="shade"/>
-        <feMergeNode in="light"/>
-      </feMerge>
-    </filter>
-
-    <filter id="puffLip" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
-      <feOffset in="SourceAlpha" dx="-6" dy="-8" result="o1"/>
-      <feGaussianBlur in="o1" stdDeviation="6" result="b1"/>
-      <feComposite in="SourceAlpha" in2="b1" operator="out" result="e1"/>
-      <feFlood flood-color="#04283f" flood-opacity="0.5"/>
-      <feComposite in2="e1" operator="in" result="shade"/>
-      <feOffset in="SourceAlpha" dx="4" dy="6" result="o2"/>
-      <feGaussianBlur in="o2" stdDeviation="4" result="b2"/>
-      <feComposite in="SourceAlpha" in2="b2" operator="out" result="e2"/>
-      <feFlood flood-color="#d8f5e0" flood-opacity="0.35"/>
-      <feComposite in2="e2" operator="in" result="light"/>
-      <feGaussianBlur in="SourceAlpha" stdDeviation="8" result="ds"/>
-      <feOffset in="ds" dy="10" result="dso"/>
-      <feFlood flood-color="#000000" flood-opacity="0.5"/>
-      <feComposite in2="dso" operator="in" result="drop"/>
-      <feMerge><feMergeNode in="drop"/><feMergeNode in="SourceGraphic"/><feMergeNode in="shade"/><feMergeNode in="light"/></feMerge>
-    </filter>
-    <filter id="bubble" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
-      <feOffset in="SourceAlpha" dx="-3" dy="-4" result="o1"/>
-      <feGaussianBlur in="o1" stdDeviation="3" result="b1"/>
-      <feComposite in="SourceAlpha" in2="b1" operator="out" result="e1"/>
-      <feFlood flood-color="#2f86c8" flood-opacity="0.45"/>
-      <feComposite in2="e1" operator="in" result="shade"/>
-      <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="ds"/>
-      <feOffset in="ds" dy="4" result="dso"/>
-      <feFlood flood-color="#04283f" flood-opacity="0.45"/>
-      <feComposite in2="dso" operator="in" result="drop"/>
-      <feMerge>
-        <feMergeNode in="drop"/>
-        <feMergeNode in="SourceGraphic"/>
-        <feMergeNode in="shade"/>
-      </feMerge>
-    </filter>
-
-    <radialGradient id="limeGlow" cx="0.92" cy="0.08" r="0.6">
-      <stop offset="0" stop-color="#76FF03" stop-opacity="0.9"/>
-      <stop offset="1" stop-color="#76FF03" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="blueGlow" cx="0.05" cy="0.95" r="0.65">
-      <stop offset="0" stop-color="#007BFF" stop-opacity="0.85"/>
-      <stop offset="1" stop-color="#007BFF" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="blur8" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><feGaussianBlur stdDeviation="8"/></filter>
-    <filter id="blur3" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><feGaussianBlur stdDeviation="2.5"/></filter>
-    <filter id="blur30" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><feGaussianBlur stdDeviation="30"/></filter>
   </defs>
 
-  <!-- Tile + rim glow -->
-  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#tile)"/>
-  <rect x="8" y="8" width="496" height="496" rx="116" fill="url(#tileLift)"/>
-  <rect x="14" y="14" width="484" height="484" rx="110" fill="none" stroke="url(#rim)" stroke-width="10" opacity="0.55" filter="url(#blur8)"/>
-  <rect x="10" y="10" width="492" height="492" rx="114" fill="none" stroke="url(#rim)" stroke-width="2.5" opacity="0.85"/>
 
-  <!-- Glow pooled under flask -->
-  <ellipse cx="256" cy="400" rx="150" ry="46" fill="url(#pool)" filter="url(#blur30)"/>
+  <g transform="translate(256 256) scale(0.96) translate(-256 -256)">
+    <use href="#blob" fill="url(#bg)"/>
+  </g>
 
-  <!-- Flask glass -->
-  <use href="#body" fill="url(#glass)" filter="url(#puff)"/>
-
-  <!-- Liquid -->
-  <g clip-path="url(#bodyClip)">
-    <path d="M100 292 C150 274 204 312 256 294 C308 276 362 310 412 292 V420 H100 Z" fill="url(#liquid)" filter="url(#puffIn)"/>
-    <g clip-path="url(#liquidClip)" opacity="0.85">
-      <rect x="116" y="276" width="280" height="132" fill="url(#blueGlow)"/>
-      <rect x="116" y="276" width="280" height="132" fill="url(#limeGlow)"/>
-    </g>
-    <g fill="#effffa" filter="url(#bubble)">
-      <circle cx="226" cy="352" r="14"/>
-      <circle cx="290" cy="330" r="8"/>
+  <g clip-path="url(#blobClip)">
+    <g transform="translate(256 256) scale(0.84) translate(-256 -254)">
+      <g mask="url(#shadowMask)">
+        <g fill="#0A3D7A" opacity="0.3">
+          <use href="#flaskShape" x="4" y="4"/>
+          <use href="#flaskShape" x="8" y="8"/>
+          <use href="#flaskShape" x="12" y="12"/>
+          <use href="#flaskShape" x="16" y="16"/>
+          <use href="#flaskShape" x="20" y="20"/>
+          <use href="#flaskShape" x="24" y="24"/>
+          <use href="#flaskShape" x="28" y="28"/>
+          <use href="#flaskShape" x="32" y="32"/>
+          <use href="#flaskShape" x="36" y="36"/>
+          <use href="#flaskShape" x="40" y="40"/>
+          <use href="#flaskShape" x="44" y="44"/>
+          <use href="#flaskShape" x="48" y="48"/>
+          <use href="#flaskShape" x="52" y="52"/>
+          <use href="#flaskShape" x="56" y="56"/>
+          <use href="#flaskShape" x="60" y="60"/>
+          <use href="#flaskShape" x="64" y="64"/>
+          <use href="#flaskShape" x="68" y="68"/>
+          <use href="#flaskShape" x="72" y="72"/>
+          <use href="#flaskShape" x="76" y="76"/>
+          <use href="#flaskShape" x="80" y="80"/>
+          <use href="#flaskShape" x="84" y="84"/>
+          <use href="#flaskShape" x="88" y="88"/>
+          <use href="#flaskShape" x="92" y="92"/>
+          <use href="#flaskShape" x="96" y="96"/>
+          <use href="#flaskShape" x="100" y="100"/>
+          <use href="#flaskShape" x="104" y="104"/>
+          <use href="#flaskShape" x="108" y="108"/>
+          <use href="#flaskShape" x="112" y="112"/>
+          <use href="#flaskShape" x="116" y="116"/>
+          <use href="#flaskShape" x="120" y="120"/>
+          <use href="#flaskShape" x="124" y="124"/>
+          <use href="#flaskShape" x="128" y="128"/>
+          <use href="#flaskShape" x="132" y="132"/>
+          <use href="#flaskShape" x="136" y="136"/>
+          <use href="#flaskShape" x="140" y="140"/>
+          <use href="#flaskShape" x="144" y="144"/>
+          <use href="#flaskShape" x="148" y="148"/>
+          <use href="#flaskShape" x="152" y="152"/>
+          <use href="#flaskShape" x="156" y="156"/>
+          <use href="#flaskShape" x="160" y="160"/>
+          <use href="#flaskShape" x="164" y="164"/>
+          <use href="#flaskShape" x="168" y="168"/>
+          <use href="#flaskShape" x="172" y="172"/>
+          <use href="#flaskShape" x="176" y="176"/>
+          <use href="#flaskShape" x="180" y="180"/>
+          <use href="#flaskShape" x="184" y="184"/>
+          <use href="#flaskShape" x="188" y="188"/>
+          <use href="#flaskShape" x="192" y="192"/>
+          <use href="#flaskShape" x="196" y="196"/>
+          <use href="#flaskShape" x="200" y="200"/>
+          <use href="#flaskShape" x="204" y="204"/>
+          <use href="#flaskShape" x="208" y="208"/>
+          <use href="#flaskShape" x="212" y="212"/>
+          <use href="#flaskShape" x="216" y="216"/>
+          <use href="#flaskShape" x="220" y="220"/>
+          <use href="#flaskShape" x="224" y="224"/>
+          <use href="#flaskShape" x="228" y="228"/>
+          <use href="#flaskShape" x="232" y="232"/>
+          <use href="#flaskShape" x="236" y="236"/>
+          <use href="#flaskShape" x="240" y="240"/>
+          <use href="#flaskShape" x="244" y="244"/>
+          <use href="#flaskShape" x="248" y="248"/>
+          <use href="#flaskShape" x="252" y="252"/>
+          <use href="#flaskShape" x="256" y="256"/>
+          <use href="#flaskShape" x="260" y="260"/>
+          <use href="#flaskShape" x="264" y="264"/>
+          <use href="#flaskShape" x="268" y="268"/>
+          <use href="#flaskShape" x="272" y="272"/>
+          <use href="#flaskShape" x="276" y="276"/>
+          <use href="#flaskShape" x="280" y="280"/>
+          <use href="#flaskShape" x="284" y="284"/>
+          <use href="#flaskShape" x="288" y="288"/>
+          <use href="#flaskShape" x="292" y="292"/>
+          <use href="#flaskShape" x="296" y="296"/>
+          <use href="#flaskShape" x="300" y="300"/>
+          <use href="#flaskShape" x="304" y="304"/>
+          <use href="#flaskShape" x="308" y="308"/>
+          <use href="#flaskShape" x="312" y="312"/>
+          <use href="#flaskShape" x="316" y="316"/>
+          <use href="#flaskShape" x="320" y="320"/>
+          <use href="#flaskShape" x="324" y="324"/>
+          <use href="#flaskShape" x="328" y="328"/>
+          <use href="#flaskShape" x="332" y="332"/>
+          <use href="#flaskShape" x="336" y="336"/>
+          <use href="#flaskShape" x="340" y="340"/>
+          <use href="#flaskShape" x="344" y="344"/>
+          <use href="#flaskShape" x="348" y="348"/>
+          <use href="#flaskShape" x="352" y="352"/>
+          <use href="#flaskShape" x="356" y="356"/>
+          <use href="#flaskShape" x="360" y="360"/>
+          <use href="#flaskShape" x="364" y="364"/>
+          <use href="#flaskShape" x="368" y="368"/>
+          <use href="#flaskShape" x="372" y="372"/>
+          <use href="#flaskShape" x="376" y="376"/>
+          <use href="#flaskShape" x="380" y="380"/>
+          <use href="#flaskShape" x="384" y="384"/>
+          <use href="#flaskShape" x="388" y="388"/>
+          <use href="#flaskShape" x="392" y="392"/>
+          <use href="#flaskShape" x="396" y="396"/>
+          <use href="#flaskShape" x="400" y="400"/>
+          <use href="#flaskShape" x="404" y="404"/>
+          <use href="#flaskShape" x="408" y="408"/>
+          <use href="#flaskShape" x="412" y="412"/>
+          <use href="#flaskShape" x="416" y="416"/>
+          <use href="#flaskShape" x="420" y="420"/>
+          <use href="#flaskShape" x="424" y="424"/>
+          <use href="#flaskShape" x="428" y="428"/>
+          <use href="#flaskShape" x="432" y="432"/>
+          <use href="#flaskShape" x="436" y="436"/>
+        </g>
+      </g>
     </g>
   </g>
 
-  <!-- Lip -->
-  <rect x="198" y="128" width="116" height="36" rx="18" fill="url(#lip)" filter="url(#puffLip)"/>
+  <g transform="translate(256 256) scale(0.84) translate(-256 -254)">
+    <use href="#flaskShape" fill="#ffffff" mask="url(#bubbleCut)"/>
+  </g>
 </svg>
