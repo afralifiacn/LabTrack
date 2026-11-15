@@ -1,11 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <!-- Electric blue / cyan (left) to mint-lime (right) -->
+    <!-- Brighter take on the Home banner: navy (left) to emerald (right) -->
     <linearGradient id="bg" x1="0" y1="0.5" x2="1" y2="0.5">
-      <stop offset="0" stop-color="#1F5BFF"/>
-      <stop offset="0.35" stop-color="#00B8F5"/>
-      <stop offset="0.68" stop-color="#2EE6B0"/>
-      <stop offset="1" stop-color="#A8F25C"/>
+      <stop offset="0" stop-color="#1240B8"/>
+      <stop offset="0.5" stop-color="#0A6E96"/>
+      <stop offset="1" stop-color="#059669"/>
     </linearGradient>
 
     <!-- Circular badge -->
@@ -44,7 +43,7 @@
   <g clip-path="url(#blobClip)">
     <g transform="translate(256 256) scale(0.84) translate(-256 -254)">
       <g mask="url(#shadowMask)">
-        <g fill="#0A3D7A" opacity="0.3">
+        <g fill="#020A1C" opacity="0.35">
           <use href="#flaskShape" x="4" y="4"/>
           <use href="#flaskShape" x="8" y="8"/>
           <use href="#flaskShape" x="12" y="12"/>
