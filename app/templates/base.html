@@ -60,9 +60,11 @@
 
         <!-- Top Right Navigation / Status -->
         <div class="flex items-center space-x-2 text-sm">
+          {% if nav_user or request.url.path != '/' %}
           <a href="/" data-testid="nav-landing-link" class="font-medium text-slate-600 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2 rounded-sm">
             Home
           </a>
+          {% endif %}
           {% if nav_user %}
           <a href="/dashboard" data-testid="nav-dashboard-link" class="font-medium text-slate-600 hover:text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700 focus:ring-offset-2 rounded-sm">
             Dashboard
